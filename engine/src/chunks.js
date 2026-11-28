@@ -963,7 +963,7 @@ function buildChunk(cx, cz) {
         // The pickup: two kinds. A Suzuki Carry, the model "Carry Pickup | Suzuki | Game ready" by by__Rx (sketchfab.com/by__Rx, CC BY 4.0), its
         // colours taken from its textures onto its 23 000 triangles (assets/pickup.bin), white all over, its wheels black, its windows dark, headlamps clear and tail lamps red; or, one in three, a
         // Ford Ranger, the model "Ford Ranger Next-Gen 2023 Sport" by Asadawut.Kaewma (sketchfab.com/Asadawut.Kaewma, CC BY 4.0), cut down
-        // from 790 000 triangles to some 29 000 (assets/ranger.bin; beyond 75 m a copy of 16 000), its maker's badges left off. Painted white most often, else silver, black,
+        // from 790 000 triangles to some 29 000 (assets/ranger.bin; beyond 75 m a copy of 16 000), its maker's badges left off (and the ovals they sat in: scripts/ranger_nobadge.py). Painted white most often, else silver, black,
         // dark blue, red or sky blue; nose toward +x along the kerb. Solid: the car stops at it.
         const truck = (lx, lz, s2) => { const k = [3, 3, 3, 3, 3, 3, 5, 5, 2, 4, 0, 1][floor(s2 * 12) % 12], q = Wtw(lx, lz), yt = ground(q[0], q[1]) + FOOT_H, big = (s2 * 7.31) % 1 < 0.34, M = twoW(Wtw, yaw + PI / 2, yt, lx, lz, 0).M;
           // (the shops' units are narrower than a Ranger is long: one is parked only where the last stands clear of it, its length and a metre's gap)

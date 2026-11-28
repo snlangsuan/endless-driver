@@ -1,15 +1,15 @@
 // --------------------------------------------------------------------------------------------------------- the player's car
 // The car itself, seen whole from behind it (V, or Circle on a pad: view3) and from the flying camera, and casting its shadow on the road always.
-// The cars (PCARS, boot.js; the one driven PCAR_ID): "2016 Mazda MX-5 Miata" and "GR86 2021", both by Galaxy Car Showroom (CC BY 4.0, see
-// CREDITS.md), made into assets/mx5.bin and assets/gr86.bin by scripts/mx5.py and scripts/gr86.py (the format in scripts/pcr2.py): right-hand
-// drive, no badges, the model's own textures, and the four wheels apart so that they roll and the front pair steer.
+// The cars (PCARS, boot.js; the one driven PCAR_ID): "2015 Mazda MX-5" by Ddiaz Design (CC BY-NC-SA 4.0) and "GR86 2021" by Galaxy Car
+// Showroom (CC BY 4.0; see CREDITS.md), made into assets/mx5.bin and assets/gr86.bin by scripts/mx5.py and scripts/gr86.py (the format in scripts/pcr2.py): right-hand
+// drive, the makers' emblems left out and the cars' own name badges kept, the model's own textures, and the four wheels apart so that they roll and the front pair steer.
 // Its place is given to the shaders relative to the eye, worked out here in double precision (its whole metres and the rest apart), so that it
 // does not shimmer far from the world's origin.
 // What differs between the cars beyond their models: the name and the figures the garage panel shows, and the paint - its colour (linear) and
 // that of the light its metal flakes give back; and where its number plates go (plates: [height of the middle, z] at the front and the back - set
 // 6 mm proud of the outermost of the bumper behind them, measured from the model).
 const PCAR_INFO = {
-  mx5: { name: 'MX-5', sub: 'ND 2.0 · 2016', hp: 184, kg: 1060, paint: [0.30, 0.008, 0.012], flake: [1, 0.55, 0.45], plates: [[0.35, 1.9351], [0.385, -1.9119]] },
+  mx5: { name: 'MX-5', sub: 'ND 2.0 · 2016', hp: 184, kg: 1060, paint: [0.30, 0.008, 0.012], flake: [1, 0.55, 0.45], plates: [[0.35, 1.9351], [0.41, -1.9119]] },
   ae86: { name: 'AE86', sub: '', hp: 128, kg: 940, paint: [0.62, 0.62, 0.6], flake: [1, 1, 1], plates: [[0.45, 2.106], [0.45, -2.106]], plate: 'jp', paintMap: true, decal: { layer: 7, draw: (x, S) => e86Doors(x, S) } },      // (ae86.js: met on the passes; not in the garage)
   gr86: { name: 'GR86', sub: '2.4 · 2021', hp: 235, kg: 1270, paint: [0.46, 0.016, 0.008], flake: [1, 0.6, 0.42], plates: [[0.36, 2.1207], [0.47, -2.1155]] },
 };

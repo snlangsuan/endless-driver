@@ -1251,6 +1251,8 @@ fn pcLamps(wp: vec3f) -> PcLamp {
   var tc = vec4f(0.); var tn = vec4f(0.);
   if (i.tl.x != 255u) { tc = textureSampleGrad(pcT, pcS, i.uv, i32(i.tl.x), du1, du2); }
   if (i.tl.y != 255u) { tn = textureSampleGrad(pcT, pcS, i.uv, i32(i.tl.y), du1, du2); }
+  // (16: a badge - a flat piece cut to the shape of its lettering by the clear parts of its layer, all of it: mx5.py, gr86.py)
+  if (k == 16u && i.tl.x != 255u && tc.a < .5) { discard; }
   if (i.tl.x != 255u && tc.a > .001) { alb *= pow(tc.rgb, vec3f(2.2)); if (k == 8u && tc.a < .5) { discard; } }
   var n = n0;
   if (i.tl.y != 255u && tn.a > .001 && k != 12u) {
@@ -1311,6 +1313,23 @@ fn pcLamps(wp: vec3f) -> PcLamp {
   // (15: a number plate - its white and lettering from its own layer - a little gloss, as its film has; the one at the back lit at night by its lamp)
   else if (k == 15u) { spec = .5; refl = .12; sh = 60.; em = alb * lights * .5 * step(i.lp.z, 0.); }
   else if (k == 9u) { alb = vec3f(.012); spec = .7; refl = .3; sh = 60.; }
+  // (17: the inside of a lamp, the MX-5's - mx5.py: as the model paints it, glossy as under its lens. At the front what is bright and white in
+  // it - the reflectors, the projector's ring - glows with the lights, the black housing and the amber bulb do not. At the back the round red
+  // part is two lamps, as the car's are: its ring is the tail lamp, lit with the lights; its middle the brake lamp, dark until the brake is on,
+  // then the brightest thing on the car, the ring a little brighter with it. i.c.a: how far from the round part's middle, 200/255 at its rim;
+  // the middle disc ends at .62 of that. The reversing lamp's reflector and the indicator's bulb are not lit. And the band that runs out
+  // from the round part round the side lamps and back, a U on its side (i.c.a 1: marked in mx5.py): a red light guide, lit with the tail
+  // lamp - the model has it pale, so its pale is made red here.)
+  else if (k == 17u) { spec = 2.; refl = .45; sh = 250.;
+    let e = alb; let mx = max(max(e.r, e.g), max(e.b, 1e-3)); let front = step(0., i.lp.z);
+    let white = ss(.55, .85, min(e.r, min(e.g, e.b)) / mx) * ss(.12, .45, mx); let red = ss(.8, .93, 1. - e.g / max(e.r, 1e-3)) * ss(.05, .2, e.r);
+    let rr = i.c.a * 1.275; let mid = 1. - ss(.59, .65, rr);
+    let gd = ss(.955, .995, i.c.a) * white * (1. - front); alb = mix(alb, vec3f(.42, .012, .01), gd); refl = mix(refl, .12, gd); spec = mix(spec, .8, gd);
+    em = e * white * front * lights * 3.2
+      + vec3f(1., .05, .03) * red * (.4 + e.r) * (1. - front) * ((1. - mid) * (lights * 2.2 + pu.wh.z * 1.2) + mid * pu.wh.z * 7.)
+      + vec3f(1., .05, .03) * gd * (.1 + lights * 2.4 + pu.wh.z * .8); }
+  // (16: a badge's own colours, bright metal or enamel)
+  else if (k == 16u) { spec = 1.; refl = .35; sh = 80.; }
   else if (k == 10u) { alb = vec3f(.035, .033, .03); spec = .4; refl = .12; sh = 30.; }
   // A lamp (the GR86's): its inside as the model paints it - the reflectors, the red and the amber - under a clear glossy lens, and what glows
   // as the model's own map of it has it (the second layer; none: all of it), by its colour: the red at the back with the lights, and brighter

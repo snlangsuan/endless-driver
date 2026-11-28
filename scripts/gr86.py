@@ -4,18 +4,20 @@
 # 2 window glass, 3 metal, 4 tyre, 9 black gloss, 10 the exhaust's tips - and one of its own: 12, a lamp, its inside as the model paints it
 # (the reflectors, the red and amber of the lenses) under a clear glossy lens, lit by the model's own map of what glows: the vertex's second layer
 # is that map, not a normal map. (The model's lenses, clear and see-through over the insides, are left out: the game's glass is not
-# see-through, and over the lamps it hid them.) The badges are left out, and the cabin, the engine and the boot: behind glass that is not
-# see-through and panels that do not open, none of it is seen. Mirrored to right-hand drive.
+# see-through, and over the lamps it hid them.) The maker's emblem is left out - on the nose and on the boot lid - and the car's own badges
+# kept, the one in the grille and the one on the boot lid (class 16, their colours from their texture); and the cabin, the engine and the boot
+# are left out: behind glass that is not see-through and panels that do not open, none of it is seen. Mirrored to right-hand drive.
 import sys
 import numpy as np
-from pcr2 import GLB, gather, hubs, records, write
+from pcr2 import GLB, gather, hubs, records, write, unmirror
 
 src, out = sys.argv[1], sys.argv[2]
 glb = GLB(src)
-HIDDEN = ('interior', 'leather', 'carpet', 'seatbelt', 'trunk', 'engine', 'screen', 'logo', 'light_glass')
+HIDDEN = ('interior', 'leather', 'carpet', 'seatbelt', 'trunk', 'engine', 'screen', 'light_glass')
 def klass(name, path):
     n = name.lower()
     if any(h in n for h in HIDDEN): return None
+    if n == 'logo': return 16
     if n == 'paint': return 0
     if n == 'window_glass': return 2
     if n == 'trim_gloss_black': return 9
@@ -32,6 +34,13 @@ def wheel(path, name):
     return 2 if any(q.startswith('Wheel007') for q in path) else 1
 R = gather(glb, klass, wheel=wheel, second=lambda k, M: M.get('emissiveTexture', {}).get('index') if k == 12 else M.get('normalTexture', {}).get('index'))
 V, N, C, K, WH, I, UV, LC, LN = (R[q] for q in ('V', 'N', 'C', 'K', 'WH', 'I', 'UV', 'LC', 'LN'))
+# The badges, all of one material: the maker's emblems stand on the car's middle line, on the nose and on the boot lid (and one on the steering
+# wheel, in the cabin that is left out) - they go; the car's name stands to one side at each end - it stays, turned over where it is so that
+# it reads rightly on the mirrored car (unmirror).
+tc = V[I].mean(1); bt = K[I[:, 0]] == 16; emb = bt & ((np.abs(tc[:, 0]) < 0.2) | (np.abs(tc[:, 2]) < 1.5)); print('badge triangles', int(bt.sum()), 'of the emblem', int(emb.sum())); I = I[~emb]
+bv = np.zeros(len(V), bool); bv[np.unique(I[K[I[:, 0]] == 16])] = True
+for sz in (-1, 1):
+    sel = bv & (np.sign(V[:, 2]) == sz); print('badge kept at', V[sel].min(0).round(3), V[sel].max(0).round(3)); unmirror(V, N, sel)
 # (the black plastics are pure black in the model, which here gave nothing back but the sky's shine: a little above black)
 C[K == 1] = np.maximum(C[K == 1], 0.03)
 HUB = hubs(V, WH)

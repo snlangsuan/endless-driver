@@ -2,7 +2,7 @@
 # Format "PCR2": vertex and index counts (uint32), the four wheels' hubs (front left, front right, rear left, rear right: 12 float32), the number
 # of texture layers (uint32) and for each its length in bytes (uint32) and the image, padded to 4 bytes; then per vertex place (3 float32),
 # normal (3 float32), colour (4 uint8, sRGB; the fourth free for the shader's use by class - the MX-5's frit: how far it is from the clear glass),
-# class, wheel, colour layer and normal layer (uint8: class; wheel 0 none, 1-4 a wheel that rolls and (the front pair) steers, 5-8 a part of
+# class, wheel, colour layer and normal layer (uint8: class - 16 a badge, its colour and its cut-out shape from its layer; wheel 0 none, 1-4 a wheel that rolls and (the front pair) steers, 5-8 a part of
 # wheel 1-4 that steers with it but does not roll - a brake calliper; layers 255 none), place on the texture (2 float32); then the triangles (uint32).
 # In the game's car measure: x to the left, y up from the ground under the tyres, z ahead, metres. The models' ahead is their -z and their +x their
 # right; +x kept as it is, which mirrors a left-hand-drive car to right-hand drive.
@@ -111,11 +111,28 @@ def records(V, N, C, K, WH, LC, LN, UV):
     return rec
 
 
-def write(out, G, LAYER, rec, I, HUB):
-    """The layers' images, 1024 square: JPEG, or PNG where there is a cut-out to keep; then everything as the format above."""
+def unmirror(V, N, sel, UV=None):
+    """A badge with lettering, which the mirroring to right-hand drive left reading backwards: its vertices (sel) turned over where they are -
+    mirrored again in the upright plane through their middle that crosses the badge, so that it lies on the body as it did and reads rightly.
+    (The badge's own plane: the flattest one through its vertices. V and N changed in place.)
+    With UV given, a flat piece that takes its lettering from a texture: it stays as it lies - bent to the body under it, which turned over
+    it would no longer fit - and its places on the texture are turned over instead (each vertex takes the place its mirror image had: the
+    texture is laid flat across the piece, so that place is found from where the vertex is). UV changed in place."""
+    P = V[sel]; c = P.mean(0); nb = np.linalg.svd(P - c, full_matrices=False)[2][2]; t = np.cross([0, 1, 0], nb); t /= np.linalg.norm(t)
+    a = (P - c) @ t; c = c + t * (a.min() + a.max()) / 2      # (the middle of its width, not of its vertices - they lie thicker in some letters than in others)
+    if UV is None: V[sel] = P - 2 * ((P - c) @ t)[:, None] * t; N[sel] = N[sel] - 2 * (N[sel] @ t)[:, None] * t; return
+    up = np.cross(nb, t); a = (P - c) @ t; b = (P - c) @ up; A = np.c_[a, b, np.ones(len(P))]; M = np.linalg.lstsq(A, UV[sel], rcond=None)[0]
+    print('badge texture fit, worst miss', np.abs(A @ M - UV[sel]).max().round(4)); UV[sel] = np.c_[-a, b, np.ones(len(P))] @ M
+
+
+def write(out, G, LAYER, rec, I, HUB, edit=None):
+    """The layers' images, 1024 square: JPEG, or PNG where there is a cut-out to keep; then everything as the format above.
+    edit: for an image (by its number in the model), a function that gives it changed - a maker's emblem painted out of it."""
     IMGS = []
     for im, li in sorted(LAYER.items(), key=lambda q: q[1]):
-        P = G.image(im); alpha = P.mode in ('RGBA', 'LA') or (P.mode == 'P' and 'transparency' in P.info)
+        P = G.image(im)
+        if edit and im in edit: P = edit[im](P)
+        alpha = P.mode in ('RGBA', 'LA') or (P.mode == 'P' and 'transparency' in P.info)
         P = P.convert('RGBA' if alpha else 'RGB').resize((1024, 1024), Image.LANCZOS); o2 = io.BytesIO()
         if alpha: P.save(o2, 'PNG', optimize=True)
         else: P.save(o2, 'JPEG', quality=92, subsampling=0)

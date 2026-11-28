@@ -164,7 +164,9 @@ fn prx(p: vec3f, piv: vec3f, a: f32) -> vec3f { let d = p - piv; let c = cos(a);
     let cloth = pr == 20 || pr == 30; let sgl = select(sg, clamp(p0.x * 22., -1., 1.) * .6, cloth);
     // (seated: both thighs forward and level, the shins hanging)
     var th = select(A * sin(phi) * sgl, 1.45, sit); var kb = select(1.5 * A * pow(max(cos(phi) * sg, 0.), 1.5), 1.45, sit);
-    if (drv) { th = 1.3; kb = .55; }
+    // (the driver: he sits a hand's breadth over the car's floor, so the legs go nearly straight out to the pedals, the knees a little raised
+    // and the shins level. With the thighs sloping down and the knees bent the shins went down through the floor, and showed under the sill.)
+    if (drv) { th = 1.75; kb = .36; }
     q = mix(q, prx(q, vec3f(0., .31, 0.), kb), wLo); m = mix(m, prx(m, Z, kb), wLo);
     q = mix(q, prx(q, vec3f(0., .52, 0.), -th), wL); m = mix(m, prx(m, Z, -th), wL); }
   // arms: swinging against the legs; standing, hanging - or the right forearm held up
