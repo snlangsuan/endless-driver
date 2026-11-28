@@ -1,5 +1,5 @@
 // --------------------------------------------------------------------------------------------------------- pipelines
-const UBN = 152, UB = new Float32Array(UBN), UBS = new Float32Array(UBN);
+const UBN = 160, UB = new Float32Array(UBN), UBS = new Float32Array(UBN);
 const ubo = device.createBuffer({ size: UBN * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 const uboS = device.createBuffer({ size: UBN * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 const tShadow = device.createTexture({ size: [SHADOW, SHADOW], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });

@@ -3,8 +3,10 @@
 // SHADOW_RES (the shadow map's size) and ULTRA (the ultra picture quality: the finer work below is done only then) are declared by src/shaders.js,
 // in front of this text.
 struct G { vp: mat4x4f, sm: mat4x4f, cam: vec4f, sun: vec4f, sunCol: vec4f, fwd: vec4f, right: vec4f, up: vec4f,
-  fog: vec4f, res: vec4f, amb: vec4f, misc: vec4f, zen: vec4f, hor: vec4f, camM: vec4f, crush: array<vec4f, 8>, wake: array<vec4f, 8>, ssn: vec4f };
-// ssn: x how far it is the cool season (0..1): the snowfield (nw) is under snow only then, and green upland the rest of the year; y the hour (0..24)
+  fog: vec4f, res: vec4f, amb: vec4f, misc: vec4f, zen: vec4f, hor: vec4f, camM: vec4f, crush: array<vec4f, 8>, wake: array<vec4f, 8>, ssn: vec4f, fl: vec4f, ff: vec4f };
+// ssn: x how far it is the cool season (0..1): the snowfield (nw) is under snow only then, and green upland the rest of the year; y the hour (0..24); z how far round the eye
+// the chunks reach for certain (m) · fl: the square the chunks are made in (x0, z0, x1, z1) - under it the far land lies hidden (terrain.wgsl vsFar) · ff: the square
+// of the far land's fine grid (x0, z0, x1, z1) - under it the coarse one lies hidden
 // wake: where the car has just been, newest first - x, z, the time it was there, w how hard its passing blows (0: none, or no such point)
 // cam.w time · fwd/right/up: camera basis (right.w, up.w = tan half fov x, y) · fog: x density, y far edge, z cloud cover, w dry season
 // crush: plants the car has pressed down - x, z where, z how far (0..1), w how far round · misc: x headlights, y wind, z exposure, w night · camM: xy the eye's place in its 256 m tile, z snow lying everywhere (snow chosen by hand)

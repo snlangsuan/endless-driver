@@ -2315,6 +2315,13 @@ function growGrass(c) {
   c.gI = iEnd; c.gN = ng; if (iEnd < NG && ng < CAP - 2) return;          // more to do next frame
   c.nGrass = ng; c.grassB = ng ? vbuf(gr.subarray(0, ng * 12)) : null; c.grassTried = true; grassJob = null;
 }
+// The far land's grid (worldclient.js FARL): N by N points S apart from (x0, z0), each the ground's height there (ground(), as the chunks are
+// made on), its slope and whether it is under water (a reservoir, the sea; + tag: 2 for the coarse grid) - seven numbers to a point, as a chunk's ground has.
+function buildFar(x0, z0, N, S, tag = 0) { const H = new Float32Array(N * N), O = new Float32Array(N * N * 7);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = x0 + i * S, z = z0 + j * S; H[k] = ground(x, z); O[k * 7] = x; O[k * 7 + 2] = z; O[k * 7 + 6] = (gw[0] === 1 ? 1 : 0) + tag; }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, hx = H[j * N + min(i + 1, N - 1)] - H[j * N + max(i - 1, 0)], hz = H[min(j + 1, N - 1) * N + i] - H[max(j - 1, 0) * N + i];
+    const nx = -hx / (2 * S), nz = -hz / (2 * S), l = Math.hypot(nx, 1, nz); O[k * 7 + 1] = H[k]; O[k * 7 + 3] = nx / l; O[k * 7 + 4] = 1 / l; O[k * 7 + 5] = nz / l; }
+  return O; }
 function dropChunk(c) { c.dead = true; c.pplB && c.pplB.destroy && c.pplB.destroy(); c.fruitB && c.fruitB.destroy && c.fruitB.destroy(); c.meshB && c.meshB.destroy(); c.meshIB && c.meshIB.destroy(); c.boxB && c.boxB.destroy(); c.vb.destroy(); c.segB && c.segB.destroy(); c.leafB && c.leafB.destroy(); c.grassB && c.grassB.destroy(); }
 const want = [];
 let cxS = 1e9, czS = 1e9;      // the chunk the eye counts as being in: it changes only when the eye is 8 m into the next one

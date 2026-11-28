@@ -408,3 +408,64 @@ fn seaC(wp: vec3f, V: vec3f, sh: f32) -> vec3f {
   if (seaM > .001) { return vec4f(mix(land, seaC(wp, V, sh), seaM), 1.); }
   return vec4f(land, 1.);
 }
+
+// The far land (worldclient.js FARL): what is seen beyond the chunks, out to the haze's far edge some 2.3 km off - looking down from a pass
+// into the valley, or across the plain, it was only white haze where the world ended at 380 m. A coarse grid, a point every 40 m, of the very
+// ground the chunks are made on (ground() in land.js, worked out by the world worker), painted as it reads from far off: forest as its
+// canopy, the paddies plot by plot, a town's roofs and lanes, the road a grey thread, water giving back the sky; at night the lights of the
+// towns. w: 1 under water (a reservoir, the sea). Where the chunks are, it sinks 9 m to lie hidden under their ground (fl, ssn.z) - and
+// shows, a little low, through any chunk not made yet, so the world has no holes at its edge. Over the hills' forest it stands as high as the
+// trees' crowns, 13 m: from far off a wooded hill is the top of its canopy, and the trees of the chunks end where it begins.
+// It comes in two grids: a fine one, a point every 16 m, out to about a kilometre - the slopes below a pass, the valley floor, a town across
+// it, where the 40 m grid's ground was smoothed to a blanket - and the coarse one beyond (w + 2), which sinks under the fine one as under the chunks.
+@vertex fn vsFar(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) w0: f32) -> TO { var o: TO; var q = p; let cs = step(1.5, w0); let w = w0 - 2. * cs;
+  let e = min(min(min(p.x - g.fl.x, g.fl.z - p.x), min(p.z - g.fl.y, g.fl.w - p.z)), min(g.ssn.z - length(p.xz - g.cam.xz), 920. - abs(p.x - roadX(p.z))));      // (how far inside the chunks' ground the point lies)
+  let can = 13. * ss(.05, .3, hw(p.z)) * ss(4., 14., abs(p.x - roadX(p.z))) * (1. - step(.5, w));      // (the canopy's height, but over the road and the water)
+  let ef = min(min(p.x - g.ff.x, g.ff.z - p.x), min(p.z - g.ff.y, g.ff.w - p.z));      // (how far inside the fine grid: for the coarse one)
+  q.y += mix(can - .4, -9., max(ss(-10., 45., e), cs * ss(30., 110., ef)));
+  o.wp = q; o.n = n; o.w = w; o.rel = q - g.cam.xyz; o.cp = g.vp * vec4f(o.rel, 1.); return o; }
+// (how much of a pixel's width px, centred at a, lies within b of 0: a line seen from far off - the road, a row of lamps - neither sparkles nor vanishes)
+fn cov(a: f32, b: f32, px: f32) -> f32 { return clamp((min(a + px * .5, b) - max(a - px * .5, -b)) / px, 0., 1.); }
+@fragment fn fsFar(i: TO) -> @location(0) vec4f {
+  let wp = i.wp; let P = wp.xz; let n = normalize(i.n); let V = normalize(g.cam.xyz - wp); let L = g.sun.xyz; let d = length(i.rel);
+  let px = max(d * 2. * g.up.w / g.res.y, .05);                 // (metres to a pixel)
+  let z = wp.z; let ad = abs(wp.x - roadX(z)); let night = g.misc.w * (1. - g.camM.w); let dry = g.fog.w;
+  let hwz = hw(z); let twz = tw(z); let nwz = nw(z) * g.ssn.x;
+  let n1 = vn(P * .021); let n2 = vn(P * .0047 + 3.); let n3 = vn(P * .09 + 7.);
+  // forest seen from above: a canopy of crowns, dark green and lumpy, a little browner in the dry season
+  let crown = vn(P / 6. + 41.); var forest = vec3f(.040, .078, .030) * mix(.55 + .8 * crown, .95, ss(4., 12., px)) * (.75 + .5 * n3) * (.75 + .5 * n2); forest = mix(forest, vec3f(.15, .13, .07) * (.7 + .5 * n3), dry * .3 * ss(.3, .7, n1));
+  // the plain: the paddies, each plot of 28 by 22 m its own stage (as land.js plotAt shares them) - flooded, green, ripe, cut; drier in the dry season
+  let hp = ph(vec2i(i32(floor(P.x / 28.)), i32(floor(P.y / 22.))));
+  var alb = select(select(select(vec3f(.21, .17, .11), vec3f(.28, .23, .09), hp < .90), vec3f(.09, .17, .05), hp < .48), vec3f(.05, .06, .055), hp < .34);
+  var wet = select(0., .45, hp < .34) * (1. - dry * .7);
+  let pf = ss(6., 14., px); alb = mix(alb, vec3f(.17, .16, .08), pf); wet *= 1. - pf * .6;      // (plots smaller than a pixel or two: their mean, or they shimmer)
+  alb = mix(alb, vec3f(.34, .28, .18), dry * .5 * step(.34, hp)) * (.85 + .3 * n3);
+  // flower fields: bands of colour; plantations of rubber or oil palm: dark rows; a verge of trees and houses next to the road
+  let fl = flw(z, twz); if (fl > 0.) { alb = mix(alb, select(vec3f(.62, .48, .08), tulc(fract(hp * 7.)) * .8, hp < .7), fl * ss(9., 14., ad)); wet *= 1. - fl; }
+  let pl = rub(z) + oilp(z); alb = mix(alb, vec3f(.05, .10, .04) * (.8 + .4 * step(.5, fract(P.x / 7.))), pl * ss(8., 14., ad)); wet *= 1. - pl;
+  let vg = 1. - ss(40., 52., ad); alb = mix(alb, mix(forest * 1.1, vec3f(.38, .30, .24), step(.82, h2(floor(P / 14.)))), vg); wet *= 1. - vg;
+  // the hills: forest all over, but for the road
+  let hl = ss(.05, .3, hwz); alb = mix(alb, forest, hl); wet *= 1. - hl;
+  // a town: roofs block by block - red tiles, grey concrete, rusty and blue tin - with trees between, cut by its lanes every 36 m
+  let tr = ss(.3, .8, twz) * (1. - ss(lanel(z) * .9, lanel(z), ad)); let cid = floor(P / 11.); let hc = h2(cid + 17.);
+  var roof = select(select(select(vec3f(.22, .29, .36), vec3f(.36, .25, .17), hc < .75), vec3f(.46, .45, .42), hc < .55), vec3f(.42, .19, .12), hc < .3) * (.8 + .3 * h2(cid));
+  roof = mix(roof, forest, step(.85, h2(cid + 5.))); roof = mix(roof, vec3f(.20, .20, .21), cov(fract((z - 34.) / 36. + .5) * 36. - 18., 3., px) * step(9., ad));
+  alb = mix(alb, roof, tr); wet *= 1. - tr;
+  // snow, in the cool season, on the snowfield: white over the open ground, the trees standing dark out of it
+  alb = mix(alb, vec3f(.80, .82, .86), nwz * (1. - .6 * hl));
+  // the road, a grey thread through it all
+  let rc = cov(ad, 3.6, px); alb = mix(alb, vec3f(.075, .075, .08), rc); wet *= 1. - rc;
+  let water = step(.5, i.w);
+  if (water > .5 && ((sw(z) > .01 && wp.x - roadX(z) > shoreX(z) - 3.) || ism(P) > 0.)) { discard; }      // (the open sea: the sky draws it, out to the horizon - fsSky) alb = mix(alb, vec3f(.02, .05, .06), water); wet = mix(wet, 1., water);
+  let ndl = max(dot(n, L), 0.);
+  var c = alb * (g.sunCol.rgb * ndl + sky(n));
+  if (wet > 0.) { let R = reflect(-V, vec3f(0., 1., 0.)); let rf = mix(horizon(R), g.zen.rgb, pow(ss(0., .8, max(R.y, 0.)), .55)) + g.sunCol.rgb * pow(max(dot(R, L), 0.), 300.) * 3.;
+    c = mix(c, rf * .85, wet * (.15 + .85 * pow(1. - max(V.y, 0.), 4.))); }
+  // at night the lights: windows and lamps all through a town, the street lamps along its road, here and there a house's on the plain
+  if (night > .01) { let cell = floor(P / 9.); let lp = fract(P / 9.) - .5 - (vec2f(h2(cell + 2.), h2(cell + 9.)) - .5) * .6; let dens = max(tr * .3, .06 * vg * (1. - hl)); let on = step(h2(cell + 31.), dens);      // (a town's every few metres; on the plain only the houses along the road)
+    let spot = ss(.16, .05, length(lp)) * on; let avg = dens * .055;
+    var lt = mix(spot, avg, ss(3., 9., px)) * 7.;
+    lt += cov(ad, 6., px) * ss(.3, .7, twz) * mix(cov(fract(z / 32.) * 32. - 16., 1.5, px), 3. / 32., ss(10., 40., px)) * 4.;      // (the street's lamps every 32 m)
+    c += vec3f(1., .70, .40) * night * lt * (1. - water) * .7; }
+  return vec4f(fogged(c, wp), 1.);
+}
