@@ -12,7 +12,7 @@ let capT = 0, last = performance.now(), time = 0, fN = 0, fT = 0, fWorst = 0, fp
 let glassF = 0;      // how misted the inside of the windscreen is
 let glassP = 0;      // how much snow has piled on the windscreen of the standing car
 let glassR = 0, glassS = 0; const glassSl = [0, 0, 0], glassV = [1, 1, 1], glassUp = [0, 0, 0];      // how wet the windscreen is, how much snow lies on it; for its big, middling and small drops: how far the running ones have slid, which way they go, how far the standing ones have crept up
-const NEAR = 0.3, FAR = 1500, TANH = Math.tan(62 * PI / 360), SHR = 95; let TANV = TANH, shL = null, shYaw = 0, upOK = 0, rBest = 0, rPrev = 0, rFlat = 0, rSince = 99, rLid = 1, rLidN = 0, rKnown = 0, coverK = 0, lodK = QP[QUAL].lod; const ordC = [], seenC = [];      // lodK: 1 = full drawing distances for leaves, twigs and grass; lowered (to 0.9 at least) when the frame rate cannot be held otherwise
+const NEAR = 0.3, FAR = 4000, TANH = Math.tan(62 * PI / 360), SHR = 95; let TANV = TANH, shL = null, shYaw = 0, upOK = 0, rBest = 0, rPrev = 0, rFlat = 0, rSince = 99, rLid = 1, rLidN = 0, rKnown = 0, coverK = 0, lodK = QP[QUAL].lod; const ordC = [], seenC = [];      // lodK: 1 = full drawing distances for leaves, twigs and grass; lowered (to 0.9 at least) when the frame rate cannot be held otherwise
 updateChunks(car.x, car.z, 30);
 function frame(now) {
   requestAnimationFrame(frame);
@@ -82,7 +82,7 @@ function frame(now) {
     // (drifting: the eye looks a third of the way round toward where the car is going, and the view leans out of the turn with the slide and shakes with it)
     // (in comfort mode it looks round less far into the slide, and does not shake)
     if (DRIFT) { const sl = car.slip || 0; yaw -= sl * (COMFORT ? 0.2 : 0.35); if (!COMFORT) ey += (sin(time * 37) + sin(time * 23)) * 0.012 * min(1, abs(sl) * 2) * min(1, abs(car.v) / 15); } }
-  updateChunks(ex, ez, 1);
+  updateChunks(ex, ez, 1); if (typeof FARL !== 'undefined') FARL.step(ex, ez);
   if (typeof pcUpdate === 'function') { pcUpdate(dt); smokeStep(dt, Math.fround(ex), Math.fround(ey), Math.fround(ez)); marksStep(dt, Math.fround(ex), Math.fround(ey), Math.fround(ez)); underStep(Math.fround(ex), Math.fround(ey), Math.fround(ez)); }
   POP = popAt(tday * 24); if (STROLL) STROLL.step(ex, ey, ez); else PNEAR.length = 0; pplNear(time);
   // The car's state, drawn from above at the foot of the screen (there is no bonnet or boot in the picture to tell by): the car turned against
@@ -122,11 +122,14 @@ function frame(now) {
   mul(UBS, mO, mL); UB.set(UBS.subarray(0, 16), 16);
   const hl = (headOn === -1 ? (T.night > 0.5 ? 1 : 0) : headOn) * 1.6;
   UB.set([ex, ey, ez, time, L[0], L[1], L[2], T.rain, T.sun[0], T.sun[1], T.sun[2], abs(car.v) * 3.6, f[0], f[1], f[2], LT.seed, r[0], r[1], r[2], TANV * asp, u[0], u[1], u[2], TANV,
-    T.fog, 360 * viewK, T.cover, T.dry, W, H, car.yaw, fly.on || ext ? 0 : 1, T.amb[0], T.amb[1], T.amb[2], T.wet, hl, T.wind, T.ex, T.night, T.zen[0], T.zen[1], T.zen[2], T.flash, T.hor[0], T.hor[1], T.hor[2], LT.az], 32);
+    T.fog, typeof FARL !== 'undefined' && FARL.on ? 2250 : 360 * viewK, T.cover, T.dry, W, H, car.yaw, fly.on || ext ? 0 : 1, T.amb[0], T.amb[1], T.amb[2], T.wet, hl, T.wind, T.ex, T.night, T.zen[0], T.zen[1], T.zen[2], T.flash, T.hor[0], T.hor[1], T.hor[2], LT.az], 32);
   UB[80] = ((ex % 256) + 256) % 256; UB[81] = ((ez % 256) + 256) % 256;      // where the eye stands in its 256 m tile (camM)
   UB[82] = T.snowG; UB[83] = deadWorld;      // (camM.z: snow lying everywhere, from snow chosen by hand)
   UB[148] = T.cool;      // (ssn.x: the cool season - the snowfield's snow lies only then)
   UB[149] = tday * 24;      // (ssn.y: the hour - the shops keep theirs: chunks.js HRS)
+  if (typeof cxS !== 'undefined') { const rz = min(5, Math.ceil(380 * viewK / CH)), rx = min(4, rz);      // (where the chunks are made - updateChunks - for the far land to lie hidden under: ssn.z, fl)
+    UB[150] = 380 * viewK - CH * 0.71; UB.set([(cxS - rx) * CH, (czS - rz) * CH, (cxS + rx + 1) * CH, (czS + rz + 1) * CH], 152); }
+  if (typeof FARL !== 'undefined' && FARL.ff) UB.set(FARL.ff, 156);      // (ff: the far land's fine grid)
   for (let i = 0; i < 8; i++) { const q = CRUSH[i], s = q[2]; UB[84 + i * 4] = q[0]; UB[85 + i * 4] = q[1]; UB[86 + i * 4] = s * s * (3 - 2 * s); UB[87 + i * 4] = q[3]; }      // (crush: plants pressed down by the car)
   // (wake: the car's last places, for what its passing blows about - the first is where it is now; a new one is kept every second or so of travel)
   { const st = min(1, abs(car.v) / 14), W0 = WAKE[0], W1 = WAKE[1]; const lead = clamp(car.v * 0.4, -6, 12);
@@ -277,6 +280,7 @@ function frame(now) {
   if (EXTRA.nBox) { p.setPipeline(pBox); p.setVertexBuffer(0, vbCube); p.setVertexBuffer(1, EXTRA.boxB); p.setIndexBuffer(ibCube, 'uint16'); p.drawIndexed(36, EXTRA.nBox); tris += EXTRA.nBox * 12; }
   // the ground last (but for the sky): its paint is the dearest there is, and this way none is spent where a tree or a house stands in front of it
   p.setPipeline(pTerrain); p.setIndexBuffer(ibGrid, 'uint16'); for (const c of seenC) { p.setVertexBuffer(0, c.vb); p.drawIndexed(gridI.length); tris += GN * GN * 2; }
+  if (typeof FARL !== 'undefined') tris += FARL.draw(p);      // (the far land, beyond the chunks: mostly hidden under their ground, so after it)
   p.setPipeline(pSky); p.draw(3);
   if (typeof DRV !== 'undefined' && (fly.on || ext)) tris += DRV.draw(p, false, true) + DRV.drawCap(p, false);      // (the open car's driver: playercar.js)
   if (STROLL) tris += STROLL.draw(p, false);      // (those walking the town's footpaths)

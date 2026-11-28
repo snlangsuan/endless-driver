@@ -19,6 +19,7 @@ onmessage = (e) => { const m = e.data;
     else if (m.t === 'grass') { const c = KEPT.get(m.k); if (!c) { postMessage({ t: 'grass', k: m.k, none: true }); return; }
       grassJob = null; c.dead = false; c.grassTried = false; c.grassB = null; c.nGrass = 0; let n = 0; while (!c.grassTried && n++ < 64) growGrass(c);
       const g = c.grassB; c.grassB = null; postMessage({ t: 'grass', k: m.k, nGrass: c.nGrass, grassB: g }, g ? [g.buffer] : []); }
+    else if (m.t === 'far') { const v = buildFar(m.x0, m.z0, m.N, m.S, m.tag); postMessage({ t: 'far', id: m.id, x0: m.x0, z0: m.z0, v }, [v.buffer]); }
     else if (m.t === 'drop') KEPT.delete(m.k);
     else if (m.t === 'snow') { if (typeof GRASS_SNOW !== 'undefined') GRASS_SNOW = m.v; }
   } catch (err) { fail((err && err.stack) || err); }

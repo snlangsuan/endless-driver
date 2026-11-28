@@ -7,7 +7,7 @@ const WW = /[?&]worker=0\b/.test(location.search) ? null : (() => { try { return
 const wwParts = (GAME.worldParts || PARTS.filter((p) => ['core', 'land', 'plants', 'buildings', 'chunks'].includes(p) || /\/(land|world)$/.test(p))).map((p) => new URL(srcOf(p), location.href).href);
 const wwInFlight = new Set(), wwDone = [], wwGrass = []; let wwReady = false, wwInitial = null;
 if (WW) {
-  WW.onmessage = (e) => { const m = e.data; if (m.t === 'ready') wwReady = true; else if (m.t === 'chunk') wwDone.push(m); else if (m.t === 'grass') wwGrass.push(m); else if (m.t === 'err') fail('world worker: ' + m.m); };
+  WW.onmessage = (e) => { const m = e.data; if (m.t === 'ready') wwReady = true; else if (m.t === 'chunk') wwDone.push(m); else if (m.t === 'grass') wwGrass.push(m); else if (m.t === 'far') FARL.got(m); else if (m.t === 'err') fail('world worker: ' + m.m); };
   WW.onerror = (e) => fail('world worker: ' + e.message);
   const as = {}; for (const k in ASSET) if (!PCARS.includes(k)) as[k] = ASSET[k].slice(0);
   WW.postMessage({ t: 'init', parts: wwParts, assets: as, game: { parts: GAME.parts, worldParts: GAME.worldParts } });
@@ -41,3 +41,19 @@ function chunkQueue(want, budget, keep) {
 }
 // (the start: the loading screen waits until the chunks round the car are there - see boot.js)
 const worldReady = (x, z) => new Promise((ok) => { const step = () => { if (updateChunks(x(), z(), 30) === 0) ok(); else setTimeout(step, 16); }; step(); });
+// The far land: the ground beyond the chunks, out to the haze's far edge (terrain.wgsl vsFar, fsFar) - grids of N by N points S apart round
+// the eye, their heights worked out by the world worker (buildFar, chunks.js): a fine one, 16 m, out to about a kilometre, and a coarse one,
+// 40 m, out to 2.5 km. Each is made again, centred on the eye, whenever the eye has gone into another square of its own (160 m, 320 m); until
+// then the last one is drawn. ff: where the fine one is, for the coarse one to sink under it. (Only for a land whose shaders paint it: a game
+// with its own land has none.)
+const FARL = (() => { const on = typeof buildFar === 'function' && WGSL.terrain.includes('fn fsFar'); if (!on) return { on, step() {}, draw() { return 0; }, got() {}, ff: null };
+  const pipe = scenePipe('vsFar', 'fsFar', LB_TERRAIN), N = 129, I = new Uint16Array((N - 1) * (N - 1) * 6);
+  for (let j = 0, o = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++, o += 6) { const a = j * N + i; I.set([a, a + 1, a + N, a + 1, a + N + 1, a + N], o); }
+  const ib = vbuf(I, GPUBufferUsage.INDEX), L = [{ S: 16, snap: 160, tag: 0 }, { S: 40, snap: 320, tag: 2 }].map((l) => Object.assign(l, { vb: null, at: null, asked: null }));
+  const ff = [0, 0, 0, 0];      // (none until the fine grid has come: the coarse one shows everywhere)
+  const got = (m) => { const l = L[m.id]; if (l.vb) l.vb.destroy(); l.vb = vbuf(m.v); l.at = [m.x0, m.z0]; l.asked = null; if (m.id === 0) ff.splice(0, 4, m.x0, m.z0, m.x0 + (N - 1) * l.S, m.z0 + (N - 1) * l.S); };
+  const step = (ex, ez) => L.forEach((l, id) => { const x0 = Math.round(ex / l.snap) * l.snap - (N - 1) / 2 * l.S, z0 = Math.round(ez / l.snap) * l.snap - (N - 1) / 2 * l.S;
+    if ((l.at && l.at[0] === x0 && l.at[1] === z0) || l.asked) return; l.asked = [x0, z0];
+    if (WW) WW.postMessage({ t: 'far', id, x0, z0, N, S: l.S, tag: l.tag }); else got({ id, x0, z0, v: buildFar(x0, z0, N, l.S, l.tag) }); });
+  const draw = (p) => { let t = 0; p.setPipeline(pipe); p.setIndexBuffer(ib, 'uint16'); for (const l of L) if (l.vb) { p.setVertexBuffer(0, l.vb); p.drawIndexed(I.length); t += I.length / 3; } return t; };
+  return { on, step, draw, got, ff }; })();

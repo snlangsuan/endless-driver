@@ -76,6 +76,7 @@ function e86Step(dt) {
   const kn = kq(6 + S.v * 0.5), kf = kq(18 + S.v * 1.2), hp = hpW(E86.zr) > 0.05, LIM = hp ? 2.2 : 1.9;
   const line = abs(kn) + abs(kf) > 0.004 ? clamp(kn * 75 - kf * 30, -LIM, LIM) : -1.3, apex = hp ? sm(0.04, 0.065, abs(kN)) : 0;
   let Lt = mix(line, Math.sign(kN) * 3.35, apex); const EIN = hpW(E86.zr) > 0.05 ? 3.4 : 2.6, EDGE = (hpW(E86.zr) > 0.05 ? 2.75 : 2.5) - 1.3 * abs(sin(S.slip)), O = [{ g, L: rdist(car.x, car.z), v: vp, sl: car.slip || 0, x: car.x, z: car.z, yaw: car.yaw }];
+  O[0].ld = rvLead(E86, g);      // (who leads, the white car or the player: rival.js rvLead; against the rival, whichever nose is ahead)
   if (RIV.s) O.push({ g: rvAlong(RIV.zr, E86.zr, 1), L: RIV.L, v: RIV.s.v, sl: RIV.s.slip || 0, x: RIV.s.x, z: RIV.s.z, yaw: RIV.s.yaw });
   let near = false, urg = false;
   for (const o of O) { if (o.g < -18 || o.g > 14) continue; near = true; const need = rvGap(o.sl, S.slip) + 0.2, d = Lr - o.L;
@@ -83,11 +84,13 @@ function e86Step(dt) {
     const room = (l) => abs(l) <= (hair && l * hair > 0 ? EIN : EDGE);
     if (!room(lt) && o.g < -6) { side = -side; lt = o.L + side * need; }
     // (no room beside it: behind or level, it drops back behind; already ahead of it - by, after a push - it keeps its line and goes on)
-    if (!room(lt) && o.g >= 4) lt = Lr;
-    else if (!room(lt)) { want = min(want, o.v + clamp(0.5 * (-9 - o.g), -6, 1)); if (o.g < -5) lt = Lr; else { lt = clamp(lt, -EIN, EIN); if (o.g < 3) want = min(want, o.v - 3); } }
-    else if (abs(d) < need - 0.25 && o.g < 5) want = min(want, o.v + clamp(0.6 * (-8 - o.g), -6, 2));
+    const ld = o.ld || (o.g > 0 ? 1 : -1);      // (+1: the white car leads)
+    // (leading - its body in front, by however little: rvLead, rival.js - it keeps its line and its pace: the one behind gives way to it)
+    if (!room(lt) && ld > 0) lt = Lr;
+    else if (!room(lt)) { want = min(want, o.v + clamp(0.5 * (-9 - o.g), -6, 1)); if (o.g < -5) lt = Lr; else { lt = clamp(lt, -EIN, EIN); want = min(want, o.v - 3); } }
+    else if (abs(d) < need - 0.25 && ld < 0) want = min(want, o.v + clamp(0.6 * (-8 - o.g), -6, 2));
     E86.side = side; Lt = lt; if (abs(d) < need - 0.1 && o.g > -10) urg = true;
-    const sep = rvSep(o.x, o.z, o.yaw, S.x, S.z, S.yaw); if (sep < 0.5) { if (o.g < 1.5) want = min(want, o.v - 2 * (0.5 - sep) - 0.5); else want = max(want, min(o.v + 1.5, vB)); } }
+    const sep = rvSep(o.x, o.z, o.yaw, S.x, S.z, S.yaw); if (sep < 0.5) { if (ld < 0) want = min(want, o.v - 2 * (0.5 - sep) - 0.5); else want = max(want, min(o.v + 1.5, vB)); } }
   if (!near) E86.side = 0;
   // (three abreast: its slot, level with the player or a little ahead or behind by turns - the last word below still keeps it off the others)
   if (triOn()) { Lt = TRI.slot.e; want = min(vB, CP.top / 3.6, max(0, vp + clamp(0.8 * (TRI.gE - g), -5, 4))); urg = false; E86.side = Math.sign(TRI.slot.e - TRI.slot.p) || 1; }
@@ -97,7 +100,7 @@ function e86Step(dt) {
   { const acc = min(CP.acc, CP.pw / max(S.v, 1)), dv = want - S.v; S.v = max(0, S.v + clamp(dv, -8 * dt, acc * dt)); S.brk = dv < -1 ? 1 : 0; }
   // (and the last word: it never moves into another car - a step that would leave the bodies touching is not taken, the one behind held back)
   { const z1 = E86.zr + S.v * dt / nn, q1 = rp(z1, E86.L), y1 = hA(z1) + S.slip; let ok = true;
-    for (const o of O) if (o.g > -12 && o.g < 12 && rvSep(o.x, o.z, o.yaw, q1[0], q1[1], y1) < 0.12) { if (o.g < 2) { ok = false; S.v = max(0, min(S.v, o.v - 1.5)); } else S.v = min(max(S.v, o.v + 2), CP.top / 3.6); }
+    for (const o of O) if (o.g > -12 && o.g < 12 && rvSep(o.x, o.z, o.yaw, q1[0], q1[1], y1) < 0.12) { if ((o.ld || (o.g > 0 ? 1 : -1)) < 0) { ok = false; S.v = max(0, min(S.v, o.v - 1.5)); } else S.v = min(max(S.v, o.v + 2), CP.top / 3.6); }
     if (ok) E86.zr = z1; }
   // Its slide: committed - the nose turned into the bend by as much as the bend's pull asks (three quarters of it over the tyres' grip, as the
   // rival's), up to 40 degrees; less with its wheels held in the gutter, and less beside another car. Coming to a hairpin it flicks the tail
@@ -111,4 +114,14 @@ function e86Step(dt) {
   { const up = abs(ts) > abs(S.slip); S.slip += clamp((ts - S.slip) * (1 - exp(-dt * (up ? 5 : 2.5))), -2 * dt, 2 * dt); }
   const q = rp(E86.zr, E86.L), hd = hA(E86.zr) + atan2(E86.Lv, max(S.v, 2));
   S.x = q[0]; S.z = q[1]; S.y = surf(q[0], q[1], S.y + 1); S.hd = hd; S.yaw = hd + S.slip;
+}
+// The player's self-driving and the white car (drive.js, beside rivalKeep and rivalCap): the same rule of who gives way (rvLead, rival.js).
+// e86Cap: how fast it may go (m/s; 99 no limit) - with the white car leading, alongside or in its line ahead, no quicker than lets it drop in
+// some 6 m behind. (Before, the self-driving took no notice of it at all: it was the white car that did all the giving way, even when it was
+// already by.) Across the road it is still the white car that finds its room: the self-driving moving over for it as well put it into the
+// rival following close behind in its slide.
+function e86Cap() {
+  const S = E86.s; if (!S || E86.st !== 'race' || !auto.on || triOn()) return 99;
+  const g = rvAlong(car.z, E86.zr, 1), dl = abs(E86.L - rdist(car.x, car.z)), need = rvGap(car.slip || 0, S.slip);
+  return rvLead(E86, g) > 0 && g > -0.5 && g < 14 && dl < need + (g < 5 ? 1.2 : -0.3) ? S.v + (g < 7 ? clamp(0.6 * (g - 9), -6, -1) : (g - 6) * 0.4) : 99;
 }

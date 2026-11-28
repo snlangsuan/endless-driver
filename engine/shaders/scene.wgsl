@@ -46,9 +46,12 @@ fn fogged(c: vec3f, wp: vec3f) -> vec3f {
   // (and by day, however clear, the air between: far things drawn toward the sky's own colour at the horizon, bluer away from the sun -
   // the depth an open-world racer's views have, hill behind hill, each paler)
   // (only while the sun is up and bright: in the dusk the horizon's colour is pink, and drawn toward it the whole town went pink, a fog)
-  let aer = (1. - exp(-d * .00065)) * .42 * (1. - g.misc.w) * ss(.4, 1.6, dot(g.sunCol.rgb, vec3f(.333)));
+  let aer = (1. - exp(-(min(d, 600.) + max(d - 600., 0.) * .3) * .00065)) * .42 * (1. - g.misc.w) * ss(.4, 1.6, dot(g.sunCol.rgb, vec3f(.333)));
   let c1 = mix(c, hc * vec3f(.96, 1.0, 1.06), aer);
-  return mix(c1, hc, max(1. - exp(-d * g.fog.x), ss(g.fog.y * .72, g.fog.y, d)));
+  // (The haze was made for a world that ended at 380 m. Beyond 300 m it thickens only a twentieth as fast - a clear day lets you see for kilometres,
+  // over the far land (terrain.wgsl) to its edge, fog.y - unless it is a real mist or rain, which close in at their own full thickness.)
+  let fx = g.fog.x; let de = min(d, 300.) + max(d - 300., 0.) * mix(.05, 1., ss(.004, .012, fx));
+  return mix(c1, hc, max(1. - exp(-de * fx), ss(g.fog.y * .8, g.fog.y, d)));
 }
 // One flower head of kind ft (0 sunflower, 1 hydrangea, 2 tulip, 3 lily, else a plain eight-petalled one), drawn in a square: q from -1 to 1
 // both ways, yv from 0 at its foot to 1 at its top; sd its own seed; col its colour. Returns the colour, and 0 in w where there is no flower.
@@ -1207,7 +1210,7 @@ struct SO { @builtin(position) cp: vec4f, @location(0) q: vec2f };
     let isl = ss(ih + .0012, ih - .0004, rd.y) * step(.001, ih) * sk * hk;
     c = mix(c, mix(hz, g.amb.rgb * vec3f(.26, .40, .33) + g.hor.rgb * .10, .55), isl);
   }
-  var outc = mix(hz * .9, c, ss(-.02, .02, rd.y));
+  var outc = mix(hz, c, ss(-.02, .02, rd.y));      // (below the horizon the haze's own colour, as the far land fades into at its edge: terrain.wgsl fsFar)
   if (rd.y < -.0015 && g.cam.y > SEA) {
     let hp = g.cam.xyz + rd * ((SEA - g.cam.y) / rd.y);
     let m = max(step(.01, sw(hp.z)) * ss(-1., 1., hp.x - roadX(hp.z) - shoreX(hp.z)), ss(-1., 1., ism(hp.xz)));

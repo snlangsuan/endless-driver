@@ -134,7 +134,8 @@ function drive(dt) {
     { const vis = min(100, 2.5 / max(AT.fog || 0, 1e-4)) * (1 - 0.3 * (AT.night || 0)); vBend = min(vBend, Math.sqrt(144 + 2 * dec * vis)); }
     let vt = min((auto.signs && !DRIFT ? min(auto.limit, zlim(car.z), ahead) : auto.limit) / 3.6, vBend);
     if (typeof rivalBoost === 'function') vt = min(vBend, vt + rivalBoost());      // (getting by the rival as it makes way: a little over the set speed)
-    if (typeof rivalCap === 'function') vt = min(vt, rivalCap());      // (close behind the rival in its line: no quicker than it)
+    if (typeof rivalCap === 'function') vt = min(vt, rivalCap());      // (close behind the rival in its line, or the rival in first beside it: no quicker than lets it drop in behind)
+    if (typeof e86Cap === 'function') vt = min(vt, e86Cap());      // (and the same for the white car of the passes - ae86.js)
     // traffic lights: stop at the line (short of the zebra crossing) for red, and for amber if there is room to; wait; go on green
     const tl = tlNext(car.z, dirz); hold = false;
     if (tl && !DRIFT) { const dist = (tl[0] - car.z) * dirz * nn - 10.9, sg = tlState(tl[1], time);            // from the car's nose to the line
