@@ -84,6 +84,7 @@ function drive(dt) {
       // asphalt, and the car behind has a side to come by on)
       if (typeof rvActive === 'function' && rvActive()) home *= 0.6;
       if (typeof rivalKeep === 'function') home = rivalKeep(home, dirz);      // (racing the rival: alongside it, its own side of it - rival.js)
+      if (typeof e86Keep === 'function') home = e86Keep(home, dirz);      // (the white car of the passes coming up behind: out of its way - ae86.js)
       // Round a hairpin the gutter is ridden like a tram's rail: once the inside wheels are down in it at the start of the bend, the car keeps
       // them there all the way round the U - held in the channel's middle - and only when the road straightens, or turns the other way, does it
       // draw them out. (Steered to a line beside it, the wheels went in and out two and three times a bend, the car seeming to hesitate, and the
@@ -431,6 +432,92 @@ function coachDrift() {
   const now = performance.now(), same = t.replace(/[0-9]+/g, '') === COACH.t.replace(/[0-9]+/g, ''); if (t !== COACH.t && (same || now - COACH.at > 600 || c === 'warn')) { if (!same) COACH.at = now; COACH.t = t; COACH.k = c; }
   car.coach = COACH.t ? [COACH.t, COACH.k] : null;
 }
+// ---- warping (the command line below: teleport): the car set down at another place of a chosen kind - the next one along the road the way it is going,
+// and round again from the map's other end after the last. The kinds are those the status line names (hudInfo below), told in the same order,
+// so that what the line says on arriving is what was asked for.
+const WARP = [['town', 'เมือง'], ['pass', 'ทางเขาโค้งหักศอก'], ['tunnel', 'อุโมงค์ลอดเขา'], ['sea', 'ถนนเลียบทะเล'], ['bridge', 'สะพานแขวนข้ามทะเล'], ['island', 'เกาะ'], ['hill', 'ถนนเขา ป่า อ่างเก็บน้ำ'],
+  ['snow', 'ทุ่งหิมะ / ทุ่งหญ้าบนที่สูง'], ['flower', 'ทุ่งดอกไม้'], ['chy', 'ถนนพญาเสือโคร่ง'], ['kun', 'ถนนราชพฤกษ์'], ['rubber', 'สวนยางพารา'], ['palm', 'สวนปาล์มน้ำมัน'], ['rice', 'ทุ่งนา'], ['under', 'ทางลอด']];
+const warpKind = (z) => isOf(z) && abs(z - IS.zc) < 525 ? (isBr(z) ? 'bridge' : 'island') : inTun(z) ? 'tunnel' : udip(z) > 1 ? 'under' : chyAt(z) ? 'chy' : hpW(z) > 0.5 ? 'pass' : seaW(z) > 0.5 ? 'sea'
+  : townW(z) > 0.5 ? 'town' : hillW(z) > 0.5 ? 'hill' : snowW(z) > 0.5 ? 'snow' : flwAt(z) ? 'flower' : kunAt(z) ? 'kun' : rubW(z) > 0.5 ? 'rubber' : oilW(z) > 0.5 ? 'palm' : 'rice';
+// (the map: 12 stretches either way from its middle - as far as a remembered place is taken up again, input.js)
+const WARP_END = 14300;
+// Where the next place of a kind is: on along the road from the car in steps of 25 m - out of the one it is in, if it is in one - to where the
+// next begins and ends; its middle. null: there is none on the map.
+function warpFind(kind) {
+  const d = alongRoad(car.hd !== undefined ? car.hd : car.yaw), st = 25 * d, span = 2 * WARP_END, wrapZ = (z) => z > WARP_END ? z - span : z < -WARP_END ? z + span : z;
+  let z = car.z, n = 0; const N = Math.ceil(span / 25);
+  while (n < N && warpKind(z) === kind) { z = wrapZ(z + st); n++; }
+  while (n < N && warpKind(z) !== kind) { z = wrapZ(z + st); n++; }
+  if (n >= N) return null;
+  const z0 = z; let len = 0; while (len < 3000 && warpKind(wrapZ(z0 + (len + 25) * d)) === kind && abs(z0 + (len + 25) * d) < WARP_END) len += 25;
+  return z0 + d * len / 2;
+}
+// The car set down there: on the road, as far across it as it was, heading the way it was going, standing; what followed it left behind - the
+// white car of the passes, the camera's swing - and the land round it made as the game goes on.
+function warpTo(kind) {
+  let z = warpFind(kind); if (z === null) return false;
+  let d = alongRoad(car.hd !== undefined ? car.hd : car.yaw);
+  // (A pass is come to at its top, heading north, down the long way: 140 m short of the summit - where the white car of the passes comes up
+  // from behind once the car is moving (ae86.js: it appears as the player nears the top going north, and once only to each pass - so that is
+  // forgotten too). Set down in the middle of the hairpins, as the other kinds are in theirs, the car was already past where it appears,
+  // and it never came.)
+  if (kind === 'pass') { const s = floor(z / SEG); z = (s + 0.5 + PASS_Q - 0.117) * SEG; d = 1; if (typeof E86 !== 'undefined') E86.done = null; }
+  const L = clamp(rdist(car.x, car.z), -1.8, 1.8), q = rp(z, L), hd = atan2(roadSl(z), 1) + (d < 0 ? PI : 0);
+  car.x = q[0]; car.z = q[1]; car.y = surf(car.x, car.z, roadYs(car.z) + 1); car.yaw = hd; if (car.hd !== undefined) car.hd = hd; car.v = 0; if (car.slip !== undefined) car.slip = 0; car.ly = 0; car.lp = 0;
+  if (typeof E86 !== 'undefined') { E86.s = null; E86.st = 'idle'; }
+  if (typeof PCAR !== 'undefined' && PCAR) { PCAR.cam = null; PCAR.cp = null; PCAR.yMp = undefined; PCAR.gy = car.y; }
+  if (fly.on) { fly.x = car.x; fly.z = car.z; fly.y = car.y + 3; }
+  return true;
+}
+// ---- the command line: ] opens it at the foot of the picture - a prompt, > - and what is typed there is done on Enter. One command so far:
+//   teleport <place>   (or tp)   the car set down at the next place of that kind - warpTo above
+// As it is typed, the names that begin with what has been typed so far are listed over the prompt - the command's, then the places': the
+// arrows move along the list, Tab takes the one marked into the line, Enter does what the line says (a place not yet typed out in full: the
+// one marked). Esc, or clicking away, shuts it. While it is open the keys are its own: none of them drives the car.
+const CON = (() => {
+  if (typeof document === 'undefined') return null;
+  const CMDS = [['teleport', 'วาปไปยังสถานที่: teleport <สถานที่>']];
+  const box = document.createElement('div'); box.id = 'con'; box.hidden = true;
+  box.innerHTML = '<ul id="conL" role="listbox" aria-label="รายการที่ตรงกับที่พิมพ์"></ul><div id="conR"><b aria-hidden="true">&gt;</b><input id="conI" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="พิมพ์คำสั่ง"></div>';
+  document.body.appendChild(box); const inp = box.querySelector('#conI'), list = box.querySelector('#conL');
+  let items = [], at = 0, places = null;
+  // (only the kinds there are on the map: some the status line can name do not come up on it at all)
+  const placeList = () => { if (!places) { const have = new Set(); for (let z = -WARP_END; z <= WARP_END; z += 25) have.add(warpKind(z)); places = WARP.filter(([k]) => have.has(k)); } return places; };
+  // what the line is so far: the command's name still being typed, or the command and the place's
+  const parse = () => { const v = inp.value.replace(/^\s+/, ''), sp = v.search(/\s/); if (sp < 0) return { cmd: v.toLowerCase(), arg: null };
+    return { cmd: v.slice(0, sp).toLowerCase(), arg: v.slice(sp).trim().toLowerCase() }; };
+  const isTp = (c) => c === 'teleport' || c === 'tp';
+  const show = (msg) => { list.textContent = '';
+    if (msg) { const li = document.createElement('li'); li.className = 'msg'; li.textContent = msg; list.appendChild(li); return; }
+    items.forEach(([k, name], i) => { const li = document.createElement('li'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', i === at ? 'true' : 'false'); li.textContent = k; const sp = document.createElement('span'); sp.textContent = name; li.appendChild(sp); list.appendChild(li);
+      if (i === at) li.scrollIntoView({ block: 'nearest' }); }); };
+  const fill = () => { const q = parse();
+    if (q.arg === null) items = CMDS.filter(([k]) => k.startsWith(q.cmd)).map(([k, n]) => [k, n, 'cmd']);
+    else if (isTp(q.cmd)) items = placeList().filter(([k, name]) => k.startsWith(q.arg) || name.toLowerCase().startsWith(q.arg)).map(([k, n]) => [k, n, 'place']);
+    else items = [];
+    at = min(at, max(items.length - 1, 0)); show(); };
+  const take = () => { const it = items[at]; if (!it) return; inp.value = it[2] === 'cmd' ? it[0] + ' ' : 'teleport ' + it[0]; at = 0; fill(); };
+  const shut = () => { if (box.hidden) return; box.hidden = true; inp.blur(); };
+  const open = () => { box.hidden = false; inp.value = ''; at = 0; fill(); keys.clear(); inp.focus(); };
+  const run = () => { const q = parse(); if (!q.cmd) { shut(); return; }
+    if (!isTp(q.cmd)) { show('ไม่รู้จักคำสั่ง "' + q.cmd + '" (มี: teleport)'); return; }
+    const P = placeList(), hit = P.find(([k]) => k === q.arg) || (q.arg !== null && items[at] && items[at][2] === 'place' ? items[at] : null);
+    if (!hit) { show(q.arg ? 'ไม่มีสถานที่ชื่อ "' + q.arg + '"' : 'พิมพ์ชื่อสถานที่ต่อจาก teleport'); return; }
+    const ok = warpTo(hit[0]); shut(); if (typeof padNote === 'function') padNote(ok ? 'วาปไป ' + hit[1] : 'ไม่พบสถานที่แบบนี้ในแผนที่'); };
+  inp.addEventListener('input', () => { at = 0; fill(); });
+  inp.addEventListener('keydown', (e) => { e.stopPropagation();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (items.length) { at = (at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; show(); } }
+    else if (e.key === 'Tab') { e.preventDefault(); take(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (!e.isComposing) run(); }
+    else if (e.key === 'Escape') { e.preventDefault(); shut(); } });
+  inp.addEventListener('keyup', (e) => e.stopPropagation());
+  inp.addEventListener('blur', () => { box.hidden = true; });
+  // (] wherever the keyboard's letters are - by the key, not the letter: on a Thai layout that key types ล)
+  addEventListener('keydown', (e) => { if (e.code !== 'BracketRight' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return; if (document.querySelector('dialog[open]')) return;
+    e.preventDefault(); open(); });
+  return { open, shut };
+})();
 const hudInfo = () => `${isOf(car.z) && abs(car.z - IS.zc) < 525 ? (isBr(car.z) ? 'สะพานแขวนข้ามทะเล' : 'เกาะ') : inTun(car.z) ? 'อุโมงค์ลอดเขา' : udip(car.z) > 1 ? 'ทางลอด' : chyAt(car.z) ? 'ถนนพญาเสือโคร่ง' : hpW(car.z) > 0.5 ? 'ทางเขาโค้งหักศอก' : seaW(car.z) > 0.5 ? 'ถนนเลียบทะเล' : townW(car.z) > 0.5 ? 'ในเมือง' : hillW(car.z) > 0.5 ? 'ถนนเขา ป่า อ่างเก็บน้ำ' : snowW(car.z) > 0.5 ? (AT.cool > 0.5 ? 'ทุ่งหิมะ' : 'ทุ่งหญ้าบนที่สูง') : flwAt(car.z) ? ['ทุ่งทานตะวัน', 'ทุ่งไฮเดรนเยีย', 'ทุ่งทิวลิป', 'ทุ่งลิลลี่', 'ทุ่งดาวเรือง'][flwKind(car.z)] : kunAt(car.z) ? 'ถนนราชพฤกษ์' : rubW(car.z) > 0.5 ? 'สวนยางพารา' : oilW(car.z) > 0.5 ? 'สวนปาล์มน้ำมัน' : 'ทุ่งนา'} · ${todName()} ${wxName()} · ${fly.on ? 'กล้องบิน' : (abs(car.v) * 3.6).toFixed(0) + ' km/h ' + (onRoad ? 'บนถนน' : 'นอกถนน')} · ${auto.on ? 'ขับอัตโนมัติ' : 'ขับเอง'}${DRIFT ? ' (ดริฟต์)' : ''} (จำกัด ${auto.limit} km/h) · ป้าย ${zlim(car.z)}`;
 // Under cover (inside a tunnel, beneath the slab of an underpass): no rain or snow crosses the view there, and the sounds of outdoors fall away.
 const underCover = (cx2, cy2, cz2) => (inTun(cz2) && abs(cx2 - roadX(cz2)) < 5 && cy2 < roadY(cz2) + 6.5) || (udOf(cz2) && abs(cz2 - UD.zc) < 15 && cy2 < roadY(cz2) + 5.2);

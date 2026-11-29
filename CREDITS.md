@@ -18,10 +18,10 @@ Removed from the settings dialog of `engine/endless.html`. The four models are u
 - "Mini bicycle" by Absolute Pen: https://sketchfab.com/3d-models/mini-bicycle-056e8466659f4df5888d4b92d6891e67
 - "Carry Pickup | Suzuki | Game ready" by by__Rx: https://sketchfab.com/3d-models/carry-pickup-suzuki-game-ready-e1654a399b9d448a9a7ce200410ac91d
 - "Ford Ranger Next-Gen 2023 Sport" by Asadawut.Kaewma: https://sketchfab.com/3d-models/ford-ranger-next-gen-2023-sport-e93ac097ee9a46a4a9decca9aceed03c
-- "2015 Mazda MX-5" by Ddiaz Design: https://sketchfab.com/3d-models/2015-mazda-mx-5-d3658b24efc44a72af203ffc2a0f8791 (the player's car, `engine/assets/mx5.bin`, made by `scripts/mx5.py`: mirrored to right-hand drive, the maker's emblem left out, the other badges kept; put in on 2026-11-29 in place of "2016 Mazda MX-5 Miata" by Galaxy Car Showroom; not yet in the dialog paragraph below). **Its license is CC BY-NC-SA 4.0, not CC BY 4.0**: https://creativecommons.org/licenses/by-nc-sa/4.0/ - no commercial use, and what is made from it (`mx5.bin`) must be shared under the same license
+- "2016 Mazda MX-5 Miata" by Galaxy Car Showroom: https://sketchfab.com/3d-models/2016-mazda-mx-5-miata-922ff6fec90340ed8cf5aabe38dd1ad2 (the player's car, `engine/assets/mx5.bin`, made by `scripts/mx5.py`: mirrored to right-hand drive, the maker's emblem left out, the other badges kept, the lamps' lenses left out so that their insides are seen; added 2026-11-24, not yet in the dialog paragraph below)
 - "GR86 2021" by Galaxy Car Showroom: https://sketchfab.com/3d-models/gr86-2021-0d83090a0d484d98b6749dbbf9b4a111 (the player's second car, `engine/assets/gr86.bin`, made by `scripts/gr86.py`: mirrored to right-hand drive, the maker's emblem, cabin and engine left out, its own name badges kept, repainted red; added 2026-11-25, not yet in the dialog paragraph below)
 - "Anime Character Base mesh" by Marc Ed: https://sketchfab.com/3d-models/anime-character-base-mesh-1ab99094be564a86a0dd21e23cebc5de (the people of the towns, `engine/assets/people.bin`, made by `scripts/people.mjs`: the figure made fewer in faces and into a man and a woman, its arms brought down, clothes and hair made round it), CC BY 4.0
-- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ (all but the MX-5, see above)
+- License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - Changes made: the models were simplified and split into paintable parts for the game.
 
 The paragraph as it stood in the dialog:

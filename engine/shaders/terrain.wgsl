@@ -418,11 +418,13 @@ fn seaC(wp: vec3f, V: vec3f, sh: f32) -> vec3f {
 // trees' crowns, 13 m: from far off a wooded hill is the top of its canopy, and the trees of the chunks end where it begins.
 // It comes in two grids: a fine one, a point every 16 m, out to about a kilometre - the slopes below a pass, the valley floor, a town across
 // it, where the 40 m grid's ground was smoothed to a blanket - and the coarse one beyond (w + 2), which sinks under the fine one as under the chunks.
-@vertex fn vsFar(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) w0: f32) -> TO { var o: TO; var q = p; let cs = step(1.5, w0); let w = w0 - 2. * cs;
+// (w0 carries one thing more, in fours: how many metres further than those 9 a point by the road has to sink to lie under it - buildFar,
+// chunks.js: under a tunnel's mountain, or the far land came down across the tunnel's mouth.)
+@vertex fn vsFar(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) w1: f32) -> TO { var o: TO; var q = p; let deep = floor(w1 / 4. + .01); let w0 = w1 - 4. * deep; let cs = step(1.5, w0); let w = w0 - 2. * cs;
   let e = min(min(min(p.x - g.fl.x, g.fl.z - p.x), min(p.z - g.fl.y, g.fl.w - p.z)), min(g.ssn.z - length(p.xz - g.cam.xz), 920. - abs(p.x - roadX(p.z))));      // (how far inside the chunks' ground the point lies)
   let can = 13. * ss(.05, .3, hw(p.z)) * ss(4., 14., abs(p.x - roadX(p.z))) * (1. - step(.5, w));      // (the canopy's height, but over the road and the water)
   let ef = min(min(p.x - g.ff.x, g.ff.z - p.x), min(p.z - g.ff.y, g.ff.w - p.z));      // (how far inside the fine grid: for the coarse one)
-  q.y += mix(can - .4, -9., max(ss(-10., 45., e), cs * ss(30., 110., ef)));
+  q.y += mix(can - .4, -9. - deep, max(ss(-10., 45., e), cs * ss(30., 110., ef)));
   o.wp = q; o.n = n; o.w = w; o.rel = q - g.cam.xyz; o.cp = g.vp * vec4f(o.rel, 1.); return o; }
 // (how much of a pixel's width px, centred at a, lies within b of 0: a line seen from far off - the road, a row of lamps - neither sparkles nor vanishes)
 fn cov(a: f32, b: f32, px: f32) -> f32 { return clamp((min(a + px * .5, b) - max(a - px * .5, -b)) / px, 0., 1.); }
@@ -441,7 +443,9 @@ fn cov(a: f32, b: f32, px: f32) -> f32 { return clamp((min(a + px * .5, b) - max
   let pf = ss(6., 14., px); alb = mix(alb, vec3f(.17, .16, .08), pf); wet *= 1. - pf * .6;      // (plots smaller than a pixel or two: their mean, or they shimmer)
   alb = mix(alb, vec3f(.34, .28, .18), dry * .5 * step(.34, hp)) * (.85 + .3 * n3);
   // flower fields: bands of colour; plantations of rubber or oil palm: dark rows; a verge of trees and houses next to the road
-  let fl = flw(z, twz); if (fl > 0.) { alb = mix(alb, select(vec3f(.62, .48, .08), tulc(fract(hp * 7.)) * .8, hp < .7), fl * ss(9., 14., ad)); wet *= 1. - fl; }
+  // (the flower fields, from this far: green fields, plot by plot a little lighter or darker - their leaves, not their flowers. Painted in
+  // the flowers' own colours they lay across the plain as a quilt of yellow, purple and pink squares, and by night as lit ones.)
+  let fl = flw(z, twz); if (fl > 0.) { alb = mix(alb, vec3f(.075, .15, .045) * (.75 + .5 * fract(hp * 7.)) * (.85 + .3 * n3), fl * ss(9., 14., ad)); wet *= 1. - fl; }
   let pl = rub(z) + oilp(z); alb = mix(alb, vec3f(.05, .10, .04) * (.8 + .4 * step(.5, fract(P.x / 7.))), pl * ss(8., 14., ad)); wet *= 1. - pl;
   let vg = 1. - ss(40., 52., ad); alb = mix(alb, mix(forest * 1.1, vec3f(.38, .30, .24), step(.82, h2(floor(P / 14.)))), vg); wet *= 1. - vg;
   // the hills: forest all over, but for the road
@@ -451,6 +455,13 @@ fn cov(a: f32, b: f32, px: f32) -> f32 { return clamp((min(a + px * .5, b) - max
   var roof = select(select(select(vec3f(.22, .29, .36), vec3f(.36, .25, .17), hc < .75), vec3f(.46, .45, .42), hc < .55), vec3f(.42, .19, .12), hc < .3) * (.8 + .3 * h2(cid));
   roof = mix(roof, forest, step(.85, h2(cid + 5.))); roof = mix(roof, vec3f(.20, .20, .21), cov(fract((z - 34.) / 36. + .5) * 36. - 18., 3., px) * step(9., ad));
   alb = mix(alb, roof, tr); wet *= 1. - tr;
+  // Towns out across the plain, off the road: beyond 430 m from it - further than the land is ever made for a car on the road, so nothing has
+  // to be there when the car arrives - one square of the land in two, 640 m a side, holds a town: a patch of the same roofs and lanes, 170 to
+  // 310 m in radius, ragged at its edge, not in the hills nor on the snowfield. By night their lights (below) are what the valley shows from a pass.
+  let dcl = floor(P / 640.); let dctr = (dcl + .5 + (vec2f(h2(dcl + 3.), h2(dcl + 8.)) - .5) * .5) * 640.; let drad = 170. + 140. * h2(dcl + 13.);
+  let dtw = step(h2(dcl + 71.), .5) * (1. - ss(drad * .7, drad, length(P - dctr) + 70. * (n1 - .5))) * ss(430., 520., ad) * (1. - hl) * (1. - ss(.2, .6, nwz));
+  // (paler than the roofs near to: from this far a town is its walls and concrete as much as its roofs, light against the fields)
+  alb = mix(alb, mix(roof, vec3f(.52, .50, .47), .45) * 1.25, dtw); wet *= 1. - dtw;
   // snow, in the cool season, on the snowfield: white over the open ground, the trees standing dark out of it
   alb = mix(alb, vec3f(.80, .82, .86), nwz * (1. - .6 * hl));
   // the road, a grey thread through it all
@@ -462,7 +473,7 @@ fn cov(a: f32, b: f32, px: f32) -> f32 { return clamp((min(a + px * .5, b) - max
   if (wet > 0.) { let R = reflect(-V, vec3f(0., 1., 0.)); let rf = mix(horizon(R), g.zen.rgb, pow(ss(0., .8, max(R.y, 0.)), .55)) + g.sunCol.rgb * pow(max(dot(R, L), 0.), 300.) * 3.;
     c = mix(c, rf * .85, wet * (.15 + .85 * pow(1. - max(V.y, 0.), 4.))); }
   // at night the lights: windows and lamps all through a town, the street lamps along its road, here and there a house's on the plain
-  if (night > .01) { let cell = floor(P / 9.); let lp = fract(P / 9.) - .5 - (vec2f(h2(cell + 2.), h2(cell + 9.)) - .5) * .6; let dens = max(tr * .3, .06 * vg * (1. - hl)); let on = step(h2(cell + 31.), dens);      // (a town's every few metres; on the plain only the houses along the road)
+  if (night > .01) { let cell = floor(P / 9.); let lp = fract(P / 9.) - .5 - (vec2f(h2(cell + 2.), h2(cell + 9.)) - .5) * .6; let dens = max(max(tr * .3, dtw * .5), .06 * vg * (1. - hl)); let on = step(h2(cell + 31.), dens);      // (a town's every few metres; on the plain only the houses along the road)
     let spot = ss(.16, .05, length(lp)) * on; let avg = dens * .055;
     var lt = mix(spot, avg, ss(3., 9., px)) * 7.;
     lt += cov(ad, 6., px) * ss(.3, .7, twz) * mix(cov(fract(z / 32.) * 32. - 16., 1.5, px), 3. / 32., ss(10., 40., px)) * 4.;      // (the street's lamps every 32 m)

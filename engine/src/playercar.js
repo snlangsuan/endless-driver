@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------------------------------------------- the player's car
 // The car itself, seen whole from behind it (V, or Circle on a pad: view3) and from the flying camera, and casting its shadow on the road always.
-// The cars (PCARS, boot.js; the one driven PCAR_ID): "2015 Mazda MX-5" by Ddiaz Design (CC BY-NC-SA 4.0) and "GR86 2021" by Galaxy Car
-// Showroom (CC BY 4.0; see CREDITS.md), made into assets/mx5.bin and assets/gr86.bin by scripts/mx5.py and scripts/gr86.py (the format in scripts/pcr2.py): right-hand
+// The cars (PCARS, boot.js; the one driven PCAR_ID): "2016 Mazda MX-5 Miata" and "GR86 2021", both by Galaxy Car Showroom (CC BY 4.0, see
+// CREDITS.md), made into assets/mx5.bin and assets/gr86.bin by scripts/mx5.py and scripts/gr86.py (the format in scripts/pcr2.py): right-hand
 // drive, the makers' emblems left out and the cars' own name badges kept, the model's own textures, and the four wheels apart so that they roll and the front pair steer.
 // Its place is given to the shaders relative to the eye, worked out here in double precision (its whole metres and the rest apart), so that it
 // does not shimmer far from the world's origin.
@@ -93,7 +93,7 @@ function pcBuild(B, id) {
       vAll.set([255, 255, 255, 255, 15, 0, nt, 255], b + 24); vd.setFloat32(b + 32, (a + 1) / 2, true); vd.setFloat32(b + 36, (1 - c) / 2 * PD.v, true); });
     iAll.set([b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3], ni + j * 6); });
   const vb = vbuf(vAll), ib = vbuf(iAll, GPUBufferUsage.INDEX);
-  const ub = device.createBuffer({ size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), U = new Float32Array(36);
+  const ub = device.createBuffer({ size: 176, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), U = new Float32Array(44); U[39] = U[43] = 100;
   for (let w = 0; w < 4; w++) U.set([hub[w * 3], hub[w * 3 + 1], hub[w * 3 + 2], 0], 12 + w * 4);
   U.set(info.paint, 28); U.set(info.flake, 32);      // (pu.pc, pu.fl)
   U[31] = info.paintMap ? 1 : 0;      // (pu.pc.w: the paint takes the colours of its own map as well - the AE86's two tones and the lettering on its doors)
@@ -191,6 +191,17 @@ function pcUpdate(dt, ex, ey, ez) {
   if (PCAR) { pcPose(PCAR, car, dt, K('Space') > 0); DRV.set(PCAR, car); }
   if (typeof RIV !== 'undefined' && RIV.C && RIV.s) pcPose(RIV.C, RIV.s, dt, RIV.s.brk > 0);
   if (typeof E86 !== 'undefined' && E86.C && E86.s) pcPose(E86.C, E86.s, dt, E86.s.brk > 0);
+  // The other cars' head lamps, for each car's reflectors (fsPc, pcRetro): a reflector is not a lamp - it is dark until a lamp shines on it,
+  // and then gives the light back toward where it came from, red: seen from the car whose lamps are on it, or from close along their line.
+  // Each car is told where the others' lamps are - up to two: the middle of the nose, from this car's own place (pu.hi), and the heading
+  // (pu.ls; a heading of 100: none).
+  // (Only lamps that are lit: the player's and the rival's by the player's switch, the white car's by its own - ae86.js.)
+  { const L = [], on = (headOn === -1 ? (typeof AT !== 'undefined' && AT.night > 0.5) : !!headOn); if (PCAR) L.push([PCAR, car, on]); if (typeof RIV !== 'undefined' && RIV.C && RIV.s) L.push([RIV.C, RIV.s, on]); if (typeof E86 !== 'undefined' && E86.C && E86.s) L.push([E86.C, E86.s, (E86.lamp || 0) > 0.5]);
+    for (const [C] of L) { const U = C.U; let n = 0;
+      for (const [D, S, lit] of L) { if (D === C || n > 1 || !lit) continue; const o = 36 + n * 4, sy = sin(S.yaw), cy = cos(S.yaw);
+        U[o] = S.x + (D.ox || 0) + sy * 1.7 - U[0]; U[o + 1] = (D.gy ?? S.y ?? 0) + 0.62 - U[1]; U[o + 2] = S.z + (D.oz || 0) + cy * 1.7 - U[2]; U[o + 3] = S.yaw; n++; }
+      for (; n < 2; n++) U[36 + n * 4 + 3] = 100;
+      Q.writeBuffer(C.ub, 144, U, 36, 8); } }
 }
 // C: the car's model and its state on the springs; S: where it is and how it moves (x y z yaw hd v slip gut, as car); braking: its brake held
 function pcPose(C, S, dt, braking) {

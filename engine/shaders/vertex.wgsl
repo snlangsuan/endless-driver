@@ -47,8 +47,10 @@ struct CO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
 // ---- the player's car (playercar.js): its place relative to the eye (hi - eye + lo: its whole metres and the rest apart, for precision),
 // heading (hi.w) and pitch (lo.w); wh: x the wheels' turn as they roll, y the front wheels' steer, z the brake lamps, w the body's lean on its
 // springs; hub: each wheel's hub (and hub[0].w the body's nose dip, hub[1].w its rise and fall on the road, hub[2].w the sideways tilt of the surface it stands on).
-// (pc, fl: the paint's colour and that of the light its flakes give back, linear - each car its own)
-struct PcU { hi: vec4f, lo: vec4f, wh: vec4f, hub: array<vec4f, 4>, pc: vec4f, fl: vec4f };
+// (pc, fl: the paint's colour and that of the light its flakes give back, linear - each car its own; ls: the other cars' head lamps, for
+// this one's reflectors - xyz where, from hi, and w the heading, 100 for none: playercar.js pcUpdate. fl.w: 0 a car whose lamps go with the
+// player's switch; 1 and over, a car with a switch of its own - 1 off .. 2 on, its lamps coming up and lighting by degrees: ae86.js)
+struct PcU { hi: vec4f, lo: vec4f, wh: vec4f, hub: array<vec4f, 4>, pc: vec4f, fl: vec4f, ls: array<vec4f, 2> };
 @group(1) @binding(0) var<uniform> pu: PcU;
 // (uv: the place on the model's textures; tl: the layers of the texture array to take the colour and the normal from, 255 for none)
 struct PcO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) c: vec4f, @location(3) @interpolate(flat) k: u32, @location(4) lp: vec3f, @location(5) uv: vec2f, @location(6) @interpolate(flat) tl: vec2u };
@@ -60,6 +62,10 @@ struct PcO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) 
   if (w == 9u && pu.hub[3].w > .001) { let t = pu.hub[3].w; let e = t * t * (3. - 2. * t); let zr = -1.27; let f = clamp((q.z - zr) / 1.2, 0., 1.);
     q.z = zr + .02 + (q.z - zr) * mix(1., .17, e); q.y = mix(q.y, .80 + (q.y - .831) * .03, e) + sin(t * 3.14159) * .3 * f;
     q.x = q.x * mix(1., .86, e); m = normalize(mix(m, vec3f(0., 1., 0.), e * .9)); }
+  // (part 11: a head lamp that folds down into the nose - the AE86's, ae86.py: the whole pod turned up about its hinge, the rear edge of its
+  // lid, 61 degrees when the lamps are lit - pu.fl.w, 1 down .. 2 up; under 1, a car that has none, nothing)
+  if (w == 11u && pu.fl.w > 1.001) { let t = clamp(pu.fl.w - 1., 0., 1.); let a = 1.07 * t * t * (3. - 2. * t); let ca = cos(a); let sa = sin(a);
+    let d = q.yz - vec2f(.693, 1.785); q = vec3f(q.x, .693 + d.x * ca + d.y * sa, 1.785 + d.y * ca - d.x * sa); m = vec3f(m.x, m.y * ca + m.z * sa, m.z * ca - m.y * sa); }
   // (part 10: the doors' glass - down into the doors with the top)
   if (w == 10u && pu.hub[3].w > .001) { let t = pu.hub[3].w; q.y -= .46 * t * t * (3. - 2. * t); }
   if (w > 0u && w < 9u) {

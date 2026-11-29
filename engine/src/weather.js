@@ -5,14 +5,16 @@ const DAY = [0.42, 0.85, 0.3], NOON = [0.3, 0.88, -0.38], EVE = [0.85, 0.2, -0.4
 const NIGHT = { dir: MOON, sun: [0.2, 0.26, 0.42], amb: [0.05, 0.068, 0.115], zen: [0.01, 0.022, 0.065], hor: [0.035, 0.052, 0.1], ex: 1.9, night: 1, fog: 0.0015 };
 // (a bright, open feel throughout, as in an open-world racer: a deep blue sky and warm sun by day, a long golden evening that goes
 // a deep orange-red at dusk (it went pink and violet once: the light on everything went pink with it, like a fog), and a blue moonlit night light enough to see the land by - never the near-black of the old nights)
+// (The evening's air is as clear as the day's, all but: its two keys had the haze at 0.0022, seven tenths thicker than at noon, and with the
+// dusk's bright horizon for its colour over ground gone dark it stood between the trees as a thick orange fog, every evening of every season.)
 const KEYS = [
   { t: 0.00, ...NIGHT }, { t: 0.21, ...NIGHT },
   { t: 0.25, dir: DAWN, sun: [0, 0, 0], amb: [0.1, 0.095, 0.14], zen: [0.05, 0.07, 0.18], hor: [0.46, 0.28, 0.26], ex: 1.5, night: 0.6, fog: 0.004 },
   { t: 0.31, dir: DAWN, sun: [2.9, 2.05, 1.25], amb: [0.42, 0.45, 0.56], zen: [0.16, 0.34, 0.70], hor: [0.98, 0.78, 0.58], ex: 0.88, night: 0, fog: 0.0045 },
   { t: 0.42, dir: DAY, sun: [3.5, 3.15, 2.6], amb: [0.42, 0.53, 0.74], zen: [0.05, 0.2, 0.68], hor: [0.6, 0.77, 0.98], ex: 0.84, night: 0, fog: 0.0013 },
   { t: 0.60, dir: NOON, sun: [3.5, 3.15, 2.6], amb: [0.42, 0.53, 0.74], zen: [0.05, 0.2, 0.68], hor: [0.6, 0.77, 0.98], ex: 0.84, night: 0, fog: 0.0013 },
-  { t: 0.72, dir: EVE, sun: [3.7, 1.75, 0.6], amb: [0.33, 0.29, 0.31], zen: [0.12, 0.17, 0.48], hor: [1.08, 0.56, 0.28], ex: 1.1, night: 0, fog: 0.0022 },
-  { t: 0.77, dir: EVE, sun: [0, 0, 0], amb: [0.10, 0.09, 0.12], zen: [0.05, 0.06, 0.18], hor: [0.40, 0.21, 0.15], ex: 1.5, night: 0.6, fog: 0.0022 },
+  { t: 0.72, dir: EVE, sun: [3.7, 1.75, 0.6], amb: [0.33, 0.29, 0.31], zen: [0.12, 0.17, 0.48], hor: [1.08, 0.56, 0.28], ex: 1.1, night: 0, fog: 0.0014 },
+  { t: 0.77, dir: EVE, sun: [0, 0, 0], amb: [0.10, 0.09, 0.12], zen: [0.05, 0.06, 0.18], hor: [0.40, 0.21, 0.15], ex: 1.5, night: 0.6, fog: 0.0014 },
   { t: 0.81, ...NIGHT }, { t: 1.00, ...NIGHT },
 ];
 let tday = 0.44, dayN = 0, headOn = -1;       // headOn: -1 automatic, 0 off, 1 on

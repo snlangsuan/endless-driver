@@ -98,14 +98,15 @@ function rivalStep(dt) {
   const act = rvActive();
   if (!act && !RIV.s) { if (RIV.C) rvDrop(); return; }
   if (act && !rvModel()) return;
-  if (!RIV.s) rvSpawn();
+  // (gone on ahead of a player who had stopped, or was crawling - RIV.wait, below: it does not come again until the player is up to pace)
+  if (!RIV.s) { if (RIV.wait && abs(car.v) < 8) return; RIV.wait = false; rvSpawn(); }
   const S = RIV.s, dirz = RIV.dirz, nn = rvNN(RIV.zr), wr = (q) => q - Math.round(q / TAU) * TAU;
   // (the player turned round: it comes again from behind, the new way)
   if (act && alongRoad(car.hd !== undefined ? car.hd : car.yaw) !== dirz && abs(car.v) > 3) { rvSpawn(); return; }
   // where it is against the player along the road (+ ahead), and where each is across it (metres from the middle on the left of the way)
   const g = rvAlong(car.z, RIV.zr, dirz), Lp = rdist(car.x, car.z) * dirz, Lr = RIV.L * dirz, vp = abs(car.v), ldr = rvLead(RIV, g);      // (ldr: +1 the rival leads, -1 the player)
   // (lost - far ahead or far behind, the player stopped a long while or off somewhere: it comes again from behind)
-  if (act && abs(g) > 260) { rvSpawn(); return; }
+  if (act && abs(g) > 260) { if (RIV.away && g > 0) { RIV.s = null; RIV.away = false; RIV.wait = true; return; } rvSpawn(); return; }
   // The race: its turn, and how it changes. (LANE: the middle of a lane, from the road's middle)
   const LANE = townW(RIV.zr) > 0.05 ? 1.6 : 1.75;
   const sp0 = car.slip || 0;
@@ -204,6 +205,10 @@ function rivalStep(dt) {
     // over, it goes by only where its lane is clear of the player's car by a car's width and more; otherwise it waits a few lengths back.
     const clear = abs(RIV.lane * LANE - Lp) >= GAP && abs(sp) < 0.12; Lt = clear || !ov ? RIV.lane * LANE : Lr;
     vCap = clear ? vp + 0.8 + 1.7 * (RIV.ramp || 0) : vp + clamp(0.4 * (-9 - g), -3, 1);      // (out in its lane: it puts its foot down - over a few seconds, not at a stroke - and goes by)
+    // (No room for it, 5 s on - the player's car not over in its lane: a narrow place come to, a slide: the change is called off, and tried
+    // again in a few seconds. It used to hang on for the whole 25 s, the player's car eased off 5 km/h to be passed and the rival a few
+    // lengths behind at that same speed, not coming by: the two looked to be waiting for each other.)
+    RIV.letT = clear || g > -2 ? 0 : (RIV.letT || 0) + dt; if (RIV.letT > 5) { RIV.ph = 'follow'; RIV.pt = 5 + Math.random() * 5; RIV.letT = 0; }
   }
   // (just by, or just passed: still over in the lane it was in, easing back to its own line)
   if (act && !turn && RIV.back > 0 && RIV.lane) { const kb = sm(0, 3, RIV.back); Lt = Lt + (RIV.lane * LANE - Lt) * kb;
@@ -218,10 +223,15 @@ function rivalStep(dt) {
   // other lane if it was behind, and away up the road until it is out of sight (190 m, past what the eye makes out), and stops there. When
   // the player comes on again and draws near - before the rival can be seen - it moves off, and keeps ahead at the pace of waiting (the
   // rule above: slower than the player the further ahead it is), so it is caught up with as before. (RIV.away)
-  RIV.stopT = vp < 1.5 ? (RIV.stopT || 0) + dt : 0;
-  if (act && !tw && RIV.stopT > 1.5) RIV.away = true;
-  if (RIV.away && (!act || (vp > 3 && g < 175) || abs(g) > 250)) RIV.away = false;
-  if (RIV.away) { vCap = g < 200 ? (vp > 3 ? vp + 4 : 24) : 0;
+  // (Changed: it no longer stops up the road to wait, and it does not take a crawl for a race either. With the player stopped or very slow -
+  // under 6 m/s, some 20 km/h, for a second and a half - it goes flat out, as fast as the bends allow, by and away; out of sight (260 m,
+  // above) it is gone, and comes up from behind again only when the player is back up to pace, 8 m/s. If the player picks up before it
+  // is out of sight, the race goes on as it was. Before, it drove 200 m on and stood there, and everything on the road stopped with the player.)
+  RIV.stopT = vp < 6 ? (RIV.stopT || 0) + dt : 0;
+  // (two abreast as well: held level with a player who had stopped, the rival stood beside it for good - that ends too)
+  if (act && RIV.stopT > 1.5) { RIV.away = true; if (RIV.tw) { RIV.tw = null; RIV.twCool = 6; } }
+  if (RIV.away && (!act || vp > 8)) RIV.away = false;
+  if (RIV.away) { vCap = 99;
     // (going by: on whichever side of the player it is on already, a car's width and more off it - or, no room there, the other)
     if (g < 10) { if (!RIV.awS) { const sd0 = Math.sign(Lr - Lp) || 1; RIV.awS = abs(Lp + sd0 * 2.5) <= EDGE ? sd0 : -sd0; } RIV.side = RIV.awS; Lt = clamp(Lp + RIV.awS * 2.5, -EDGE, EDGE); } else { Lt = -LANE; RIV.awS = 0; } } else RIV.awS = 0;
   // Side by side, each keeps to its own side of the other, GAP apart - the one ahead holding its line, the one coming by finding its room - and
@@ -377,7 +387,9 @@ function rivalCap() {
   // less): it is in first, and the player's car eases off, firmly while the two are still level, and drops in behind, rather than run on beside it and go by
   // it under braking into the next bend)
   const c0 = rvLead(RIV, g) > 0 && g > -0.5 && g < 14 && dl < (RIV.tw ? RIV.tw.need : rvGap(car.slip || 0, S.slip)) + (g < 5 ? 1.2 : -0.3) ? S.v + (g < 7 ? clamp(0.6 * (g - 9), -6, -1) : (g - 6) * 0.4) : 99;      // (still beside it: off firmly, 1 m/s and more under it, to 9 m back)
-  return RIV.tw && RIV.twV ? min(c0, RIV.twV) : c0;
+  // (never to a standstill: held to the rival's speed less a little, with the rival held to the player's, two cars that had both stopped - the
+  // player braking with the rival alongside - each waited for the other to move, and neither ever did. A walking pace is always allowed.)
+  return max(3, RIV.tw && RIV.twV ? min(c0, RIV.twV) : c0);
 }
 // How much of the slide asked for (ts, the nose's turn from the car's travel) the player's self-driving may have, racing the rival (drive.js:
 // car.tailK): hardly any while the lead changes hands, or side by side with it - two cars sliding side by side came together - except two
