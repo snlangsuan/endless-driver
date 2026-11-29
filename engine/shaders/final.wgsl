@@ -11,6 +11,23 @@
 // f: x how far into the cinematic view's film look (0..1), y the black bars' part of the height, each (cinema.js)
 struct U { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f };
 @group(0) @binding(3) var<uniform> uu: U;
+// The ambient occlusion (post.wgsl fsAO, at half size), and the depth to smooth it with regard to: each of the half-size points round this
+// one counts by how near its depth is to this point's own (sixteen: the 4 x 4 pattern fsAO turns its samples by, whole), so that a dark corner does not bleed onto the wall in front of it.
+struct AOU { p: vec4f, q: vec4f };
+@group(0) @binding(4) var tAO: texture_2d<f32>;
+@group(0) @binding(5) var tD: texture_depth_multisampled_2d;
+@group(0) @binding(6) var<uniform> aoU: AOU;
+fn aoLin(d: f32) -> f32 { return aoU.p.y / (d + aoU.p.x); }
+fn aoAt(uv: vec2f) -> f32 {
+  let dd = vec2f(textureDimensions(tD)); let da = vec2f(textureDimensions(tAO)); let d0 = textureLoad(tD, vec2i(clamp(uv * dd, vec2f(0.), dd - 1.)), 0);
+  if (d0 >= .99999) { return 1.; }
+  let L0 = aoLin(d0); let c = uv * da - .5; var sw = 0.; var sa = 0.;
+  for (var y = -1; y <= 2; y++) { for (var x = -1; x <= 2; x++) {
+    let q = clamp(floor(c) + vec2f(f32(x), f32(y)) + .5, vec2f(.5), da - .5); let Lq = aoLin(textureLoad(tD, vec2i(clamp(q / da * dd, vec2f(0.), dd - 1.)), 0));
+    let w = exp(-abs(Lq - L0) / (.03 * L0 + .05)) * (1. - .4 * length(q - c - .5) / 2.2);
+    sa += textureLoad(tAO, vec2i(q), 0).r * w; sw += w; } }
+  return select(1., sa / sw, sw > 1e-4);
+}
 struct VO { @builtin(position) cp: vec4f, @location(0) uv: vec2f };
 @vertex fn vs(@builtin(vertex_index) i: u32) -> VO { var o: VO; let p = vec2f(f32(i32(i & 1u) * 4 - 1), f32(i32(i >> 1u) * 4 - 1)); o.cp = vec4f(p, 0., 1.); o.uv = vec2f(p.x * .5 + .5, .5 - p.y * .5); return o; }
 fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
@@ -68,10 +85,12 @@ fn scn(uv: vec2f) -> vec3f {
 @fragment fn fs(i: VO) -> @location(0) vec4f {
   let u = uu.a; let b = uu.b;
   let ck = uu.f.x;
-  var c = scn(i.uv) + textureSampleLevel(tB, s, i.uv, 0.).rgb * vec3f(1.04, 1.0, .94) * (.28 + .06 * ck);      // (the bloom a touch warm, as sunlight on paint and glass glares)
+  let ao = aoAt(i.uv);
+  if (aoU.q.w < 0.) { return vec4f(vec3f(ao), 1.); }      // (AO_K below 0: the occlusion alone, to look at - main.js)
+  var c = scn(i.uv) * ao + textureSampleLevel(tB, s, i.uv, 0.).rgb * vec3f(1.04, 1.0, .94) * (.28 + .06 * ck);      // (the bloom a touch warm, as sunlight on paint and glass glares)
   // (the film look: the red and the blue drawn a hair apart toward the edges, as a lens fringes them)
   if (ck > .001) { let q0 = (i.uv - .5) * dot(i.uv - .5, i.uv - .5) * .012 * ck;
-    c = vec3f(textureSampleLevel(tS, s, i.uv + q0, 0.).r + textureSampleLevel(tB, s, i.uv + q0, 0.).r * (.22 + .08 * ck), c.g, textureSampleLevel(tS, s, i.uv - q0, 0.).b + textureSampleLevel(tB, s, i.uv - q0, 0.).b * (.22 + .08 * ck)); }
+    c = vec3f(textureSampleLevel(tS, s, i.uv + q0, 0.).r * ao + textureSampleLevel(tB, s, i.uv + q0, 0.).r * (.22 + .08 * ck), c.g, textureSampleLevel(tS, s, i.uv - q0, 0.).b * ao + textureSampleLevel(tB, s, i.uv - q0, 0.).b * (.22 + .08 * ck)); }
   c *= u.x;
   // the windscreen: water standing on it bends the road behind into little upside-down lenses, lit along their tops; snow settles in flakes that
   // soften into water. Seen only from the driver's seat (b.x, b.y are 0 otherwise).

@@ -154,6 +154,11 @@ const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor:
 const pBright = postPipe('fsBright'), pDown = postPipe('fsDown'), pUp = postPipe('fsUp', ADD);
 const pFinal = device.createRenderPipeline({ layout: 'auto', vertex: { module: mFinal, entryPoint: 'vs' }, fragment: { module: mFinal, entryPoint: 'fs', targets: [{ format: FMT }] } });
 const uFinal = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+// Ambient occlusion (post.wgsl fsAO): drawn after the picture at half its size from the picture's depth, smoothed and laid on in the last pass.
+// uAO: the projection's A and B, the view's half-height tangent, the aspect; the picture's size, the radius (m) and the strength (main.js).
+const pAO = device.createRenderPipeline({ layout: 'auto', vertex: { module: mPost, entryPoint: 'vs' }, fragment: { module: mPost, entryPoint: 'fsAO', targets: [{ format: 'r8unorm' }] } });
+const uAO = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+let tAO, vAO, bgAO;
 
 // For a game on this engine with things of its own (see main.js): EXTRA is a buffer of boxes drawn every frame besides the chunks' (things that move -
 // the game refills it); gameTick(dt), if set, is called once a frame; deadWorld = 1 puts every lamp and lit window out (a place without power).
@@ -320,15 +325,17 @@ function resize() {
   if (cw !== CVW || ch !== CVH) { CVW = cw; CVH = ch; canvas.width = CVW; canvas.height = CVH; }
   if (w === W && h === H) return;
   W = w; H = h;
-  for (const t of [tMS, tDepth, tScene, ...bloomT]) t && t.destroy();
+  for (const t of [tMS, tDepth, tScene, tAO, ...bloomT]) t && t.destroy();
   tMS = device.createTexture({ size: [W, H], format: HDR, sampleCount: AA, usage: GPUTextureUsage.RENDER_ATTACHMENT });
-  tDepth = device.createTexture({ size: [W, H], format: DEPTH, sampleCount: AA, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  tDepth = device.createTexture({ size: [W, H], format: DEPTH, sampleCount: AA, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });      // (read again for the ambient occlusion)
   tScene = device.createTexture({ size: [W, H], format: HDR, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
   vMS = tMS.createView(); vDepth = tDepth.createView(); vScene = tScene.createView();
+  tAO = device.createTexture({ size: [max(1, W >> 1), max(1, H >> 1)], format: 'r8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }); vAO = tAO.createView();
+  bgAO = device.createBindGroup({ layout: pAO.getBindGroupLayout(0), entries: [{ binding: 2, resource: vDepth }, { binding: 3, resource: { buffer: uAO } }] });
   bloomT = []; bloomV = []; bgBloom = [];
   for (let i = 0; i < NB; i++) { const t = device.createTexture({ size: [max(1, W >> (i + 1)), max(1, H >> (i + 1))], format: HDR, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }); bloomT.push(t); bloomV.push(t.createView()); }
   const bg = (p, v) => device.createBindGroup({ layout: p.getBindGroupLayout(0), entries: [{ binding: 0, resource: sLin }, { binding: 1, resource: v }] });
   bgBloom = { bright: bg(pBright, vScene), down: bloomV.map((v) => bg(pDown, v)), up: bloomV.map((v) => bg(pUp, v)) };
-  bgFinal = device.createBindGroup({ layout: pFinal.getBindGroupLayout(0), entries: [{ binding: 0, resource: sLin }, { binding: 1, resource: vScene }, { binding: 2, resource: bloomV[0] }, { binding: 3, resource: { buffer: uFinal } }] });
+  bgFinal = device.createBindGroup({ layout: pFinal.getBindGroupLayout(0), entries: [{ binding: 0, resource: sLin }, { binding: 1, resource: vScene }, { binding: 2, resource: bloomV[0] }, { binding: 3, resource: { buffer: uFinal } }, { binding: 4, resource: vAO }, { binding: 5, resource: vDepth }, { binding: 6, resource: { buffer: uAO } }] });
 }
 

@@ -179,7 +179,12 @@ function drive(dt) {
   // never more turning than presses the car sideways at 11 m/s2. (A first try was much gentler - 0.4 s to full lock, 8 m/s2 - and went too far
   // the other way: short taps, which is how keys are steered with, did next to nothing.) At town speeds the car turns as quickly as before; at
   // 70 km/h about half as quickly, at 110 two fifths. The self-driving steers by its own rule, unchanged.
-  if (auto.on) { car.sm = 0; const dy = st * dt * 1.7 * clamp(car.v / 5, -1, 1) / (1 + abs(car.v) * 0.03); if (DRIFT && car.hd !== undefined && abs(car.v) > 4) car.hd += dy; else car.yaw += dy; }      // (slow, there is no slide - car.hd is the nose's way, below - so the wheel turns the nose; turning car.hd there was undone, and the car could not steer)
+  // (And the faster, the less: full lock asks no more sideways pull than 11 m/s2 at town speeds, falling to 4 m/s2 by 110 km/h - at 100 km/h a
+  // bend of some 190 m, where it was 70 m and the car was off the road at a touch - and the wheel comes over more slowly too, from a sixth of a
+  // second to full lock in town to near half a second on the open road: a quick tap is a small correction. steerA: that pull, by speed.
+  // Nudged with the keys while the self-driving drives, the same limit: it turned the car twice as hard again, 25 m/s2 at 100 km/h.)
+  const steerA = (v) => 11 - 7 * sm(8, 30, abs(v)), steerY = (v) => clamp(v / 5, -1, 1) * min(1.7, steerA(v) / max(abs(v), 1));
+  if (auto.on) { car.sm = 0; const dy = st * dt * steerY(car.v); if (DRIFT && car.hd !== undefined && abs(car.v) > 4) car.hd += dy; else car.yaw += dy; }      // (slow, there is no slide - car.hd is the nose's way, below - so the wheel turns the nose; turning car.hd there was undone, and the car could not steer)
   else {
     // (On keys, drifting: a key is all the wheel at once, held or not - so how long it has been held stands for how far the wheel is turned.
     // car.keyT: seconds the key of this side has been down (it falls back quickly once let go, or the other pressed): the slide below grows
@@ -188,12 +193,12 @@ function drive(dt) {
     const KEYS = typeof PAD === 'undefined' || !PAD.on, rawS = st;
     if (KEYS && rawS !== 0 && rawS * (car.keyS || 0) > 0) car.keyT = (car.keyT || 0) + dt; else car.keyT = max(0, (car.keyT || 0) - dt * (rawS === 0 ? 2.5 : 8));
     if (rawS !== 0) car.keyS = Math.sign(rawS);
-    const cur = car.sm || 0, k = (st === 0 || st * cur < 0 ? 9 : 6) * dt; car.sm = cur + clamp(st - cur, -k, k); st = car.sm;
+    const cur = car.sm || 0, k = (st === 0 || st * cur < 0 ? 9 : 6) * (1 - 0.6 * sm(8, 30, abs(car.v))) * dt; car.sm = cur + clamp(st - cur, -k, k); st = car.sm;
     // (a help that turned the car's way back along the road when the keys were let go was tried, and taken out: off the road, steering back
     // toward it, it turned the car away again as soon as the key was up - the car would not come back onto the road)
     // (drifting by hand, the wheel steers the car's path as the self-driving's does - the slide is laid over it below; car.turn: how fast the
     // path is turning, rad/s, for the slide to be sized by)
-    const dy = st * dt * clamp(car.v / 5, -1, 1) * min(1.7, 11 / max(abs(car.v), 1)); if (DRIFT && DASSIST && car.hd !== undefined && abs(car.v) > 4) { car.hd += dy; car.turn = dy / max(dt, 1e-4); } else car.yaw += dy; }
+    const dy = st * dt * steerY(car.v); if (DRIFT && DASSIST && car.hd !== undefined && abs(car.v) > 4) { car.hd += dy; car.turn = dy / max(dt, 1e-4); } else car.yaw += dy; }
   car.steer = (car.steer || 0) + (st - (car.steer || 0)) * (1 - exp(-dt * 8));
   // Drifting. The car goes the way it is travelling (car.hd), not the way it points (car.yaw): turned hard at speed, the tail steps out - the
   // nose comes round faster than the car follows - and the travel swings round after it as the tyres bite, quicker with the wheel straightened

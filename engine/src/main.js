@@ -12,6 +12,7 @@ let capT = 0, last = performance.now(), time = 0, fN = 0, fT = 0, fWorst = 0, fp
 let glassF = 0;      // how misted the inside of the windscreen is
 let glassP = 0;      // how much snow has piled on the windscreen of the standing car
 let glassR = 0, glassS = 0; const glassSl = [0, 0, 0], glassV = [1, 1, 1], glassUp = [0, 0, 0];      // how wet the windscreen is, how much snow lies on it; for its big, middling and small drops: how far the running ones have slid, which way they go, how far the standing ones have crept up
+let AO_K = 2.4;      // the ambient occlusion's strength (0: none) - render.js uAO, post.wgsl fsAO
 const NEAR = 0.3, FAR = 4000, TANH = Math.tan(62 * PI / 360), SHR = 95; let TANV = TANH, shL = null, shYaw = 0, upOK = 0, rBest = 0, rPrev = 0, rFlat = 0, rSince = 99, rLid = 1, rLidN = 0, rKnown = 0, coverK = 0, lodK = QP[QUAL].lod; const ordC = [], seenC = [];      // lodK: 1 = full drawing distances for leaves, twigs and grass; lowered (to 0.9 at least) when the frame rate cannot be held otherwise
 updateChunks(car.x, car.z, 30);
 function frame(now) {
@@ -104,6 +105,7 @@ function frame(now) {
   { const rk = COMFORT ? 0.33 * clamp(1 - (abs(car.ly - Math.round(car.ly / TAU) * TAU) - 0.15) / 0.3, 0, 1) : 1, roll = !fly.on && !ext && DRIFT ? rk * clamp((car.slip || 0) * 0.22 + (car.steer || 0) * 0.05 * min(1, abs(car.v) / 20), -0.28, 0.28) : 0; if (roll) { const c = cos(roll), s = sin(roll); const r2 = r.map((v, j) => v * c + u[j] * s), u2 = u.map((v, j) => v * c - r[j] * s); r = r2; u = u2; } }
   view(mV, O3, f, r, u);            // all matrices are for positions relative to the eye
   const asp = W / H; mP.fill(0); mP[0] = 1 / (TANV * asp); mP[5] = 1 / TANV; mP[10] = FAR / (NEAR - FAR); mP[11] = -1; mP[14] = NEAR * FAR / (NEAR - FAR);
+  Q.writeBuffer(uAO, 0, new Float32Array([FAR / (NEAR - FAR), NEAR * FAR / (NEAR - FAR), TANV, asp, W, H, 0.8, AO_K]));      // (the ambient occlusion's: render.js uAO)
   mul(UB, mP, mV);
   // the shadow map: a box of light around the area in front of the camera
   if (!tHold) { tday += dt / 720; if (tday >= 1) { tday -= 1; dayN++; } }      // (unless an hour was chosen in the sky panel)
@@ -250,7 +252,7 @@ function frame(now) {
     q.end(); }
   // 2. the picture, in HDR
   p = enc.beginRenderPass({ colorAttachments: [{ view: vMS, resolveTarget: vScene, clearValue: [0, 0, 0, 1], loadOp: 'clear', storeOp: 'discard' }],
-    depthStencilAttachment: { view: vDepth, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
+    depthStencilAttachment: { view: vDepth, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } });      // (the depth kept: the ambient occlusion reads it)
   p.setBindGroup(0, bgScene); tris = 0;
   if (SHOW_CAR) { p.setPipeline(pCar); p.setVertexBuffer(0, carVB); p.setIndexBuffer(carIB, 'uint16'); p.drawIndexed(CAR.idx.length); }
   if (typeof pcDraw === 'function') pcDraw(p, false);
@@ -291,6 +293,7 @@ function frame(now) {
   p.end();
   // 3. bloom: bright parts spread down a chain of smaller images and added back up
   const pass = (v, pipe, bg, load = 'clear') => { const q = enc.beginRenderPass({ colorAttachments: [{ view: v, clearValue: [0, 0, 0, 1], loadOp: load, storeOp: 'store' }] }); q.setPipeline(pipe); q.setBindGroup(0, bg); q.draw(3); q.end(); };
+  pass(vAO, pAO, bgAO);      // (2b. the ambient occlusion, from the depth: post.wgsl fsAO; laid on in the last pass)
   pass(bloomV[0], pBright, bgBloom.bright);
   for (let i = 1; i < NB; i++) pass(bloomV[i], pDown, bgBloom.down[i - 1]);
   for (let i = NB - 1; i > 0; i--) pass(bloomV[i - 1], pUp, bgBloom.up[i], 'load');
