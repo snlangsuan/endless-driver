@@ -163,6 +163,12 @@ fn prx(p: vec3f, piv: vec3f, a: f32) -> vec3f { let d = p - piv; let c = cos(a);
   let gone = (pr == 30 && skirt < .5) || (pr >= 26 && pr <= 29 && skirt > .5) || (pr == 15 && longh < .5);
   // (the hair stood off the scalp by its thickness, thinning to the hairline; the clothes looser on some than on others)
   if (pr == 10) { q += n0 * wLo * (mix(.004, .009, fract(sd * 9.7)) + .007 * longh + .003 * wmn); }
+  // (the open car's driver, bare-headed and seen close: his hair cut as a man's is - short at the sides and the nape, longer on top and
+  // longest over the brow, where it is pushed up and a little to one side, and lying in locks, not one smooth skin: an even few millimetres
+  // all over, as the people of the street have it, it was a bathing cap)
+  if (pr == 10 && drv) { let hd3 = p0 - vec3f(0., .935, 0.); let hl = hd3 / max(length(hd3), 1e-4); let top = ss(.15, .85, hl.y); let fr = ss(-.3, .7, hl.z);
+    let lock = .5 + .5 * sin(atan2(hl.x, hl.z) * 9. + hl.y * 7.);
+    q += n0 * wLo * (.007 * top + .003 * top * fr + .003 * lock * top) + vec3f(.003 * top, 0., .002 * top * fr) * wLo; }
   if (gm) { q += n0 * .007 * fract(sd * 13.3); }
   let leg = (pi_ >= 6 && pi_ <= 9) || pi_ == 11 || pi_ == 12; let arm = (pi_ >= 2 && pi_ <= 5) || pi_ == 13 || pi_ == 14;
   if (leg || (pi_ == 0 && p0.y < .56)) {

@@ -110,8 +110,18 @@ function e86Step(dt) {
   // again. (Made for the gutter the moment a hairpin was in sight, it ran along the road's edge nearly the whole way down, from one side to the
   // other at every bend.) Out of the bends, the left lane.
   const kn = kq(6 + S.v * 0.5), kf = kq(18 + S.v * 1.2), hp = hpW(E86.zr) > 0.05, LIM = hp ? 2.2 : 1.9;
-  const line = abs(kn) + abs(kf) > 0.004 ? clamp(kn * 75 - kf * 30, -LIM, LIM) : -1.3, apex = hp ? sm(0.04, 0.065, abs(kN)) : 0;
-  let Lt = mix(line, Math.sign(kN) * 3.35, apex); const EIN = hpW(E86.zr) > 0.05 ? 3.4 : 2.6, EDGE = (hpW(E86.zr) > 0.05 ? 2.75 : 2.5) - 1.3 * abs(sin(S.slip)), O = [{ g, L: rdist(car.x, car.z), v: vp, sl: car.slip || 0, x: car.x, z: car.z, yaw: car.yaw }];
+  // (It makes for the gutter as it turns in - by the bend most of a second ahead, where that is the tighter, from where the road begins to
+  // close - and once its wheels are down it stays in, as on a rail, the whole hairpin round, until the road has all but straightened: the
+  // gutter is what takes it round. Asked for only at the very apex - a bend under 25 m round, which a hairpin is for a fraction of a
+  // second - it never got there: it moves across the road at 3 m/s at most, and the apex was behind it before it had gone half the way;
+  // in play it did not go down into the gutter at all. And asked for a third of a second ahead, and let go at 40 m round, it was in for
+  // one second of a hairpin of four: in and out again before it had turned.)
+  const kAh = kq(0.8 * S.v), kAp = abs(kAh) > abs(kN) ? kAh : kN, apex = hp ? ((S.gut || 0) > 0.5 && abs(kN) > 0.011 ? 1 : sm(0.012, 0.028, abs(kAp))) : 0;
+  const line = abs(kn) + abs(kf) > 0.004 ? clamp(kn * 75 - kf * 30, -LIM, LIM) : -1.3;
+  // (how far out the gutter's line is: its inside wheels in the middle of the channel - 4.15 m out, chunks.js - so by half its own track
+  // short of that: 3.47 m for this narrow car. At 3.35 m, a wider car's measure, its wheels ran along the channel's lip and never went down.)
+  const GUT_L = 4.15 - (E86.C && E86.C.track ? E86.C.track / 2 : 0.686);
+  let Lt = mix(line, Math.sign(kAp) * GUT_L, apex); const EIN = hpW(E86.zr) > 0.05 ? 3.52 : 2.6, EDGE = (hpW(E86.zr) > 0.05 ? 2.75 : 2.5) - 1.3 * abs(sin(S.slip)), O = [{ g, L: rdist(car.x, car.z), v: vp, sl: car.slip || 0, x: car.x, z: car.z, yaw: car.yaw }];
   O[0].ld = rvLead(E86, g);      // (who leads, the white car or the player: rival.js rvLead; against the rival, whichever nose is ahead)
   if (RIV.s) O.push({ g: rvAlong(RIV.zr, E86.zr, 1), L: RIV.L, v: RIV.s.v, sl: RIV.s.slip || 0, x: RIV.s.x, z: RIV.s.z, yaw: RIV.s.yaw });
   let near = false, urg = false;
@@ -120,6 +130,10 @@ function e86Step(dt) {
   // the edge: behind a car in the middle of the road - where a player drives - there was never room on either side, and it sat behind
   // it all the way down, and at the foot dropped away.)
   for (const o of O) { if (o.g < -18 || o.g > 14) continue; near = true; const need = rvGap(o.sl, S.slip) - 0.1, d = Lr - o.L;
+    // (A hairpin's gutter is a way by of its own: with the car ahead out on the road - a car's width and more from the gutter's line - the
+    // white car keeps to the gutter and goes by on the inside, held round by it and quicker for it, and comes up out of it in front. Before,
+    // any car near took it off its line to look for room beside that car, the gutter forgotten - so it never passed there, where it can.)
+    if (apex > 0.5 && abs(Math.sign(kAp) * GUT_L - o.L) >= rvNeed(o.g, o.sl, S.slip, Math.sign(Math.sign(kAp) * GUT_L - o.L) || 1, 0.35)) { E86.side = Math.sign(Math.sign(kAp) * GUT_L - o.L) || 1; urg = true; continue; }
     let side = E86.side || (abs(d) > 0.8 ? Math.sign(d) : o.L >= 0 ? -1 : 1), lt = o.L + side * need;
     const room = (l) => abs(l) <= (hair && l * hair > 0 ? EIN : EDGE + 0.2);
     if (!room(lt) && o.g < -4.6 && room(o.L - side * need)) { side = -side; lt = o.L + side * need; }
@@ -143,22 +157,31 @@ function e86Step(dt) {
   if (triOn()) { Lt = TRI.slot.e; urg = false; E86.side = Math.sign(TRI.slot.e - TRI.slot.p) || 1; }
   Lt = clamp(Lt, -EIN, EIN);
   const hd0 = S.hd || hA(E86.zr);
-  { const w = urg ? 3.6 : 2.6; E86.Lv += ((Lt - Lr) * w * w - 2 * w * E86.Lv) * dt; const lm = max(min(urg ? 4 : 3, (urg ? 0.4 : 0.25) * S.v), stuck ? 0.9 : 0); E86.Lv = clamp(E86.Lv, -lm, lm); E86.L = clamp(Lr + E86.Lv * dt, -EIN, EIN); }
+  { const quick = urg || apex > 0.5, w = quick ? 3.6 : 2.6; E86.Lv += ((Lt - Lr) * w * w - 2 * w * E86.Lv) * dt; const lm = max(min(quick ? 4 : 3, (quick ? 0.4 : 0.25) * S.v), stuck ? 0.9 : 0); E86.Lv = clamp(E86.Lv, -lm, lm); E86.L = clamp(Lr + E86.Lv * dt, -EIN, EIN); }
   { const acc = min(CP.acc, CP.pw / max(S.v, 1)), dv = want - S.v; S.v = max(0, S.v + clamp(dv, -8 * dt, acc * dt)); S.brk = dv < -1 ? 1 : 0; }
   // (and the last word: it never moves into another car - a step that would leave the bodies touching is not taken, the one behind held back)
   { const z1 = E86.zr + S.v * dt / nn, q1 = rp(z1, E86.L), y1 = hA(z1) + S.slip; let ok = true;
     for (const o of O) if (o.g > -12 && o.g < 12 && rvSep(o.x, o.z, o.yaw, q1[0], q1[1], y1) < 0.12) { if ((o.ld || (o.g > 0 ? 1 : -1)) < 0) { ok = false; S.v = max(0, min(S.v, o.v - 1.5)); } else S.v = min(max(S.v, o.v + 2), CP.top / 3.6); }
     if (ok) E86.zr = z1; }
-  // Its slide: committed - the nose turned into the bend by as much as the bend's pull asks (three quarters of it over the tyres' grip, as the
-  // rival's), up to 40 degrees; less with its wheels held in the gutter, and less beside another car. Coming to a hairpin it flicks the tail
+  // Its slide: the nose turned into the bend by as much as the bend's pull asks (a little over half of it over the tyres' grip),
+  // up to 26 degrees; less with its wheels held in the gutter, and less beside another car. Coming to a hairpin it flicks the tail
   // the other way first, a feint, and swings it in. In quickly, out more gently; and never more of it than keeps its body on the road.
-  const kk = kq(2), crowd = O.some((o) => o.g > -9 && o.g < 7) ? 0.45 : 1;
-  let ts = clamp(0.75 * S.v * S.v * kk / (5.5 * gripAt(E86.zr)), -0.7, 0.7) * sm(6, 12, S.v) * crowd * (1 - 0.45 * S.gut);
-  if (hp && abs(kF) > 0.04 && abs(kN) < 0.012 && S.v > 9) ts = -0.2 * Math.sign(kF) * crowd;      // (the feint)
-  { const ss = Math.sign(ts) || 1, half = 3.5 + 0.4 * S.gut, at = (sl) => { const y = hd0 + sl, c = cos(y), sn = sin(y), ox = S.x + sin(hd0) - sin(y), oz = S.z + cos(hd0) - cos(y); let m = 0;
+  // (The bend it slides to is the gentler of the one under it and the one half a second on: so it is let out of the slide as the bend's end
+  // comes up, the nose coming back before the road is straight, and through an S it is already giving the first slide up as the second bend
+  // nears. And held, the slide is never still - a driver's small corrections, a degree or two to and fro. Taken from the bend under it
+  // alone, in a hairpin it stood at its full angle to a tenth of a degree from end to end, for three seconds: a model turned on a spindle.)
+  const kk0 = kq(2), kA = kq(2 + 0.45 * S.v), kk = kk0 * kA > 0 ? Math.sign(kk0) * min(abs(kk0), abs(kA)) : kk0 * 0.4, crowd = O.some((o) => o.g > -9 && o.g < 7) ? 0.45 : 1;
+  let ts = clamp(0.55 * S.v * S.v * kk / (5.5 * gripAt(E86.zr)), -0.45, 0.45) * sm(6, 12, S.v) * crowd * (1 - 0.45 * S.gut);
+  E86.wt = (E86.wt || 0) + dt; ts *= 1 + sm(0.1, 0.25, abs(ts)) * (0.09 * sin(E86.wt * 4.3) + 0.05 * sin(E86.wt * 7.1 + 1));
+  if (hp && abs(kF) > 0.04 && abs(kN) < 0.012 && S.v > 9) ts = -0.1 * Math.sign(kF) * crowd;      // (the feint)
+  { const ss = Math.sign(ts) || 1, half = 3.5 + 1.05 * S.gut, at = (sl) => { const y = hd0 + sl, c = cos(y), sn = sin(y), ox = S.x + sin(hd0) - sin(y), oz = S.z + cos(hd0) - cos(y); let m = 0;
       for (const [lx, lz] of RV_CORNERS) m = max(m, abs(rdist(ox + lx * c + lz * sn, oz - lx * sn + lz * c))); return m; };
     let smax = abs(ts); while (smax > 0 && at(ss * smax) > half) smax -= 0.05; ts = ss * max(smax, 0); }
-  { const up = abs(ts) > abs(S.slip); S.slip += clamp((ts - S.slip) * (1 - exp(-dt * (up ? 5 : 2.5))), -2 * dt, 2 * dt); }
+  // (The nose is swung on a spring, with a rate of its own (S.sv) that builds and dies away, and no more than 26 degrees of slide: what it
+  // is to hold changes at a stroke - a bend begun, the feint, a car come alongside - and followed straight, at up to 115 degrees a second
+  // and to 40 degrees, the body was turned to each new angle as if its tail were picked up and set down there, and stood far too sideways
+  // for the bend it was in.)
+  { const w = abs(ts) > abs(S.slip) ? 3.2 : 2.4; S.sv = clamp((S.sv || 0) + ((ts - S.slip) * w * w - 2 * w * (S.sv || 0)) * dt, -0.9, 0.9); S.slip += S.sv * dt; }
   const q = rp(E86.zr, E86.L), hd = hA(E86.zr) + atan2(E86.Lv, max(S.v, 2));
   S.x = q[0]; S.z = q[1]; S.y = surf(q[0], q[1], S.y + 1); S.hd = hd; S.yaw = hd + S.slip;
 }

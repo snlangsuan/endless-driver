@@ -1562,7 +1562,7 @@ struct UnO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) 
   var shirt = sp[u32(r2 * 11.99)]; if (fract(sd * 61.3) < .22) { shirt *= .72 + .28 * step(.5, fract(lp.y * 38.)); }      // stripes
   var bp = array<vec3f, 6>(vec3f(.04, .065, .15), vec3f(.018, .018, .022), vec3f(.26, .21, .13), vec3f(.12, .125, .14), vec3f(.06, .09, .20), vec3f(.025, .03, .05));
   var bot = bp[u32(r3 * 5.99)]; if (skirt > .5) { bot = mix(bot, sp[u32(fract(sd * 71.1) * 11.99)], .6); }
-  var hair = mix(mix(vec3f(.012, .011, .010), vec3f(.07, .04, .02), step(.7, r4)), vec3f(.32, .32, .33), step(.93, fract(sd * 83.7))); if (drv > .5) { hair = vec3f(.012, .012, .014); }
+  var hair = mix(mix(vec3f(.012, .011, .010), vec3f(.07, .04, .02), step(.7, r4)), vec3f(.32, .32, .33), step(.93, fract(sd * 83.7))); if (drv > .5) { hair = vec3f(.017, .014, .013); }      // (black hair, not a black hole: dark enough to be black, light enough that its locks and its shape show)
   if (drv > .5) { shirt = vec3f(.66, .66, .64); bot = vec3f(.20, .17, .11); }
   var alb = skin; var gl = .1; var cloth = 0.;
   // the body: skin where it is bare; under the clothes their colour, so that nothing shows where a limb comes through the cloth as it moves
@@ -1606,6 +1606,7 @@ struct UnO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) 
   // the hair: strands down it, and the sheen across them. On the head the scalp is hair-coloured within the hairline (as scripts/people.mjs
   // has it: high over the brow, down past the temples, over the ears, low at the nape), so the hair thins into the skin there.
   if (pr == 10 || pr == 15) { alb = hair * (.65 + .8 * vn(vec2f(ang * 30., lp.y * 10.))); gl = .5; }
+  if (pr == 10 && drv > .5) { alb = hair * (.55 + 1.0 * vn(vec2f(ang * 70. + lp.y * 25., lp.y * 5.))); gl = .22; }      // (the driver's, seen close: finer strands, combed a little across)
   if (pr == 1) { let d = lp - vec3f(0., .935, 0.); let dl = d / length(d); let fwd = dl.z / max(length(dl.xz), 1e-4);
     let lim = select(.02 - .72 * ss(0., .75, -fwd), .02 + .53 * ss(.25, .9, fwd), fwd > 0.);
     alb = mix(alb, hair * .8, ss(-.015, .03, dl.y - lim + .03 * (vn(vec2f(ang * 40., 3.)) - .5)));

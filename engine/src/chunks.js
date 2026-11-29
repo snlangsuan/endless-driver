@@ -1054,8 +1054,11 @@ function buildChunk(cx, cz) {
             put(ex(-AW2 / 2 + 1.2), 1.55, F - 0.38, 1.7, 1.1, 0.05, 17, 0.2); put(ex(AW2 / 2 - 1.75), 2.75, F - 0.3, 0.14, 0.16, 0.12, 10);
             for (const fy of [3.6, 6.4]) { put(ax, fy - 0.35, F - 0.15, AW2 + 0.2, 0.18, 0.7, 2); const nw = TF.nA * 2, ww = AW2 / nw;      // (each floor a row of windows, a flat behind each pair - some lit, some dark)
               for (let i = 0; i < nw; i++) { const wx = ex(-AW2 / 2 + (i + 0.5) * ww); put(wx, fy + 0.95, F - 0.4, ww - 0.5, 1.2, 0.08, 19); put(wx, fy + 0.95, F - 0.36, ww - 0.62, 1.08, 0.04, 17, u(130 + i + (fy > 5 ? 8 : 0))); put(wx, fy + 0.95, F - 0.33, 0.04, 1.08, 0.02, 19); } }
-            put(ex(AW2 / 2 - 0.9), AH + 1.05, F - 0.5, 0.35, 0.3, 0.35, 41); for (let i = 0; i < 5; i++) put(ex(-AW2 / 2 + 0.4), 0.6 + i * 0.3, F + 0.45, 0.52, 0.29, 0.36, 33, 0.1);      // (the red crates)
-            for (let i = 0; i < 4; i++) { const hx = ex(-AW2 / 2 + 1.4 + i * 0.7); for (const e of [-0.22, 0.22]) put(hx, 0.82, F + 0.9 + e, 0.04, 0.75, 0.04, 19); put(hx, 1.19, F + 0.9, 0.04, 0.04, 0.48, 19); }      // the bicycle rack: hoops of steel
+            put(ex(AW2 / 2 - 0.9), AH + 1.05, F - 0.5, 0.35, 0.3, 0.35, 41); // (the crates and the rack stand on the ground that is there, each on its own: this side of the gap there is no apron - the shop's own slab
+            // ends at the gap - and set at the apron's height, as they were, they hung in the air over the paving)
+            const gy = (lx, lz) => { const q = Wd(lx, lz); return walkY(q[0], q[1]) - y; };
+            { const cx = ex(-AW2 / 2 + 0.4), g0 = gy(cx, F + 0.45); for (let i = 0; i < 5; i++) put(cx, g0 + 0.15 + i * 0.3, F + 0.45, 0.52, 0.29, 0.36, 33, 0.1); }      // (the red crates)
+            for (let i = 0; i < 4; i++) { const hx = ex(-AW2 / 2 + 1.4 + i * 0.7); const g0 = gy(hx, F + 0.9); for (const e of [-0.22, 0.22]) put(hx, g0 + 0.375, F + 0.9 + e, 0.04, 0.75, 0.04, 19); put(hx, g0 + 0.745, F + 0.9, 0.04, 0.04, 0.48, 19); }      // the bicycle rack: hoops of steel
             clear(Wd(ax, 0), yaw, AW2 + 1, DEP + 1); }
           // before the window: cardboard boxes, stacked three and two high and one left on the
           // ground; boards leaning on the wall by the door; a child's bicycle left at the corner; by the flats, a tall stack of red crates
