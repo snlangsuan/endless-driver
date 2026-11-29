@@ -436,7 +436,7 @@ function coachDrift() {
 // and round again from the map's other end after the last. The kinds are those the status line names (hudInfo below), told in the same order,
 // so that what the line says on arriving is what was asked for.
 const WARP = [['town', 'เมือง'], ['pass', 'ทางเขาโค้งหักศอก'], ['tunnel', 'อุโมงค์ลอดเขา'], ['sea', 'ถนนเลียบทะเล'], ['bridge', 'สะพานแขวนข้ามทะเล'], ['island', 'เกาะ'], ['hill', 'ถนนเขา ป่า อ่างเก็บน้ำ'],
-  ['snow', 'ทุ่งหิมะ / ทุ่งหญ้าบนที่สูง'], ['flower', 'ทุ่งดอกไม้'], ['chy', 'ถนนพญาเสือโคร่ง'], ['kun', 'ถนนราชพฤกษ์'], ['rubber', 'สวนยางพารา'], ['palm', 'สวนปาล์มน้ำมัน'], ['rice', 'ทุ่งนา'], ['under', 'ทางลอด']];
+  ['snow', 'ทุ่งหิมะ / ทุ่งหญ้าบนที่สูง'], ['flower', 'ทุ่งดอกไม้'], ['chy', 'ถนนพญาเสือโคร่ง'], ['kun', 'ถนนราชพฤกษ์'], ['rubber', 'สวนยางพารา'], ['palm', 'สวนปาล์มน้ำมัน'], ['rice', 'ทุ่งนา'], ['under', 'ทางลอด'], ['tofu', 'ร้านเต้าหู้ みどり豆腐店 (AE86 จอดหน้าร้าน)']];
 const warpKind = (z) => isOf(z) && abs(z - IS.zc) < 525 ? (isBr(z) ? 'bridge' : 'island') : inTun(z) ? 'tunnel' : udip(z) > 1 ? 'under' : chyAt(z) ? 'chy' : hpW(z) > 0.5 ? 'pass' : seaW(z) > 0.5 ? 'sea'
   : townW(z) > 0.5 ? 'town' : hillW(z) > 0.5 ? 'hill' : snowW(z) > 0.5 ? 'snow' : flwAt(z) ? 'flower' : kunAt(z) ? 'kun' : rubW(z) > 0.5 ? 'rubber' : oilW(z) > 0.5 ? 'palm' : 'rice';
 // (the map: 12 stretches either way from its middle - as far as a remembered place is taken up again, input.js)
@@ -454,15 +454,25 @@ function warpFind(kind) {
 }
 // The car set down there: on the road, as far across it as it was, heading the way it was going, standing; what followed it left behind - the
 // white car of the passes, the camera's swing - and the land round it made as the game goes on.
+// (The tofu shop - chunks.js tofuOf - is not a kind of country but one place: the next one along the way the car is heading, round the map's
+// end if need be; the car is set down 45 m short of it, coming toward it in the left-hand lane, so that the shop and the white car
+// parked before it come into view ahead.)
+function tofuFind(d) {
+  const s0 = floor(car.z / SEG), n = Math.ceil(2 * WARP_END / SEG);
+  for (let i = 0; i <= n; i++) { let s = s0 + i * d; const lo = floor(-WARP_END / SEG), hi = floor(WARP_END / SEG); if (s > hi) s -= hi - lo + 1; if (s < lo) s += hi - lo + 1;
+    const T = tofuOf(s); if (!T) continue; const zs = (T.k + 1) * 4; if (i === 0 && (zs - car.z) * d < 60) continue; return T; }
+  return null; }
 function warpTo(kind) {
-  let z = warpFind(kind); if (z === null) return false;
-  let d = alongRoad(car.hd !== undefined ? car.hd : car.yaw);
+  let d = alongRoad(car.hd !== undefined ? car.hd : car.yaw), z;
+  if (kind === 'tofu') { const T = tofuFind(d); if (!T) return false; z = (T.k + 1) * 4 - 45 * d; }
+  else { z = warpFind(kind); if (z === null) return false; }
   // (A pass is come to at its top, heading north, down the long way: 140 m short of the summit - where the white car of the passes comes up
   // from behind once the car is moving (ae86.js: it appears as the player nears the top going north, and once only to each pass - so that is
   // forgotten too). Set down in the middle of the hairpins, as the other kinds are in theirs, the car was already past where it appears,
   // and it never came.)
   if (kind === 'pass') { const s = floor(z / SEG); z = (s + 0.5 + PASS_Q - 0.117) * SEG; d = 1; if (typeof E86 !== 'undefined') E86.done = null; }
-  const L = clamp(rdist(car.x, car.z), -1.8, 1.8), q = rp(z, L), hd = atan2(roadSl(z), 1) + (d < 0 ? PI : 0);
+  const L = kind === 'tofu' ? -1.7 * d : clamp(rdist(car.x, car.z), -1.8, 1.8), q = rp(z, L),      // (to the shop: in the left-hand lane, as traffic keeps)
+   hd = atan2(roadSl(z), 1) + (d < 0 ? PI : 0);
   car.x = q[0]; car.z = q[1]; car.y = surf(car.x, car.z, roadYs(car.z) + 1); car.yaw = hd; if (car.hd !== undefined) car.hd = hd; car.v = 0; if (car.slip !== undefined) car.slip = 0; car.ly = 0; car.lp = 0;
   if (typeof E86 !== 'undefined') { E86.s = null; E86.st = 'idle'; }
   if (typeof PCAR !== 'undefined' && PCAR) { PCAR.cam = null; PCAR.cp = null; PCAR.yMp = undefined; PCAR.gy = car.y; }
@@ -482,7 +492,7 @@ const CON = (() => {
   document.body.appendChild(box); const inp = box.querySelector('#conI'), list = box.querySelector('#conL');
   let items = [], at = 0, places = null;
   // (only the kinds there are on the map: some the status line can name do not come up on it at all)
-  const placeList = () => { if (!places) { const have = new Set(); for (let z = -WARP_END; z <= WARP_END; z += 25) have.add(warpKind(z)); places = WARP.filter(([k]) => have.has(k)); } return places; };
+  const placeList = () => { if (!places) { const have = new Set(); for (let z = -WARP_END; z <= WARP_END; z += 25) have.add(warpKind(z)); for (let q = floor(-WARP_END / SEG); q <= floor(WARP_END / SEG); q++) if (tofuOf(q)) have.add('tofu'); places = WARP.filter(([k]) => have.has(k)); } return places; };
   // what the line is so far: the command's name still being typed, or the command and the place's
   const parse = () => { const v = inp.value.replace(/^\s+/, ''), sp = v.search(/\s/); if (sp < 0) return { cmd: v.toLowerCase(), arg: null };
     return { cmd: v.slice(0, sp).toLowerCase(), arg: v.slice(sp).trim().toLowerCase() }; };
