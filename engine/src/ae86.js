@@ -2,7 +2,7 @@
 // On a mountain pass, as the player comes up to the top of the long way down (land.js: PASS_Q - the switchbacks fall away northward, +z, for
 // two thirds of their length), a white and black hatchback comes up from behind and tries to get by: down the hairpins after the player,
 // looking for room, past where there is some. It is not a car the player can drive, and has nothing to do with the rival's race (rival.js) -
-// it comes whatever the mode. Its model: assets/ae86.bin (scripts/ae86.py), fetched when a pass is near.
+// it comes whatever the mode, but only between 04:00 and 06:00 (e86Hour). Its model: assets/ae86.bin (scripts/ae86.py), fetched when a pass is near.
 // It runs along the road itself, as the rival does - a place along it (zr), metres across from its middle (L, + toward +x), a speed - so it
 // cannot leave the road; and it gives way to every other car: it comes alongside only with a car's width and more between them, and behind
 // one with no room to pass it holds back. It drives flat out and waits for nobody: once by, it goes on and away down the road until it is out
@@ -14,6 +14,8 @@
 // (e86Keep, e86Cap).
 const E86 = { C: null, s: null, zr: 0, L: 0, Lv: 0, st: 'idle', done: null, seg: 0, loading: false, side: 0, dark: false, lamp: 0 };
 const e86Night = () => typeof AT !== 'undefined' && AT.night > 0.5;
+// (It comes only before dawn, from four in the morning to six - the hour the passes are empty; at any other hour the pass is the player's.)
+const e86Hour = () => { const h = (typeof tday !== 'undefined' ? tday : 0) * 24; return h >= 4 && h < 6; };
 function e86Model() {
   if (E86.C) return true;
   if (!ASSET.ae86) { if (!E86.loading) { E86.loading = true; fetch('assets/ae86.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { ASSET.ae86 = b; }).catch((e) => { console.warn('ae86', e); }); } return false; }
@@ -56,7 +58,7 @@ function e86Step(dt) {
   triStep(dt);
   const P = e86Pass(car.z), dz = alongRoad(car.hd !== undefined ? car.hd : car.yaw), vp = abs(car.v);
   if (!E86.s) {
-    if (!P || P.s === E86.done) return; e86Model();
+    if (!P || P.s === E86.done || !e86Hour()) return; e86Model();
     // (it appears a little before the top, the player going north and moving: 60 m back down the road, coming on quicker than the player)
     if (dz > 0 && P.q > PASS_Q - 0.1 && P.q < PASS_Q - 0.01 && vp > 6 && !fly.on && E86.C) { const nn = rvNN(car.z); E86.zr = car.z - 60 / nn; E86.L = -1.7; E86.Lv = 0; E86.side = 0; E86.seg = P.s; E86.done = P.s; E86.st = 'race'; E86.dark = e86Night() && Math.random() < 0.3; E86.lamp = e86Night() && !E86.dark ? 1 : 0;
       const q = rp(E86.zr, E86.L), hd = atan2(roadSl(E86.zr), 1); E86.s = { x: q[0], z: q[1], y: surf(q[0], q[1]), yaw: hd, hd, v: max(vp + 5, 14), slip: 0, gut: 0, brk: 0 }; }
