@@ -1478,18 +1478,8 @@ function buildChunk(cx, cz) {
   // The drive is beaten earth - two wheel tracks worn bare, thin grass between them: it is marked in the ground's own grid (the number that says
   // 'water' when positive: negative, it says how far it is to the middle of a drive, -0.45 on it .. -0.05 at 4 m), which the ground's paint reads
   // (terrain.wgsl) and the grass keeps off (growGrass). The house stands on a line of the grid, so that this distance comes out exact.
-  const plainRow = hwc < 0.4 && twc < 0.15 && swc < 0.1 && snc < 0.1 && flwW(oz + CH / 2) < 0.05;      // (no houses where the flower fields come up to the road)
-  const plainHouse = (qx) => { const H = rng(ph(qx, cz + 7717) * 4294967296), ok = H() < 0.34, z0 = Math.round((oz + 8 + H() * (CH - 16)) / GS) * GS, side = H() < 0.5 ? 1 : -1; let z = z0;
-    // (on the side the power line runs down, the mouth of the drive is kept 4 m clear of the poles - one every 40 m - and of the kilometre stone)
-    if (side > 0) { const p0 = Math.round(z / 40) * 40, p = rp(p0, 5.6)[1]; if (abs(z - p) < 4.5) z = Math.round((p + (z >= p ? 4.5 : -4.5)) / GS + (z >= p ? 0.5 : -0.5)) * GS;      // (measured where the pole really stands: on a bend square off the road it is carried along z)
-      const s = Math.round((z - 3) / 1000) * 1000 + 3; if (abs(z - s) < 4) z = s + 5; }
-    let x = roadX(z) + side * (17 + H() * 13);
-    // (the yard's wall reaches 9 m toward the road and 10 m along it each way of the house: where the road bends toward the yard, a corner or the
-    // wall along the side stood on the road. Every point of the wall is kept 7 m from the road's middle - the house moves back as far as it must.)
-    for (let it = 0; it < 4; it++) { let dm = 1e9;
-      for (let lx = -10; lx <= 10; lx += 2.5) for (const lz of [9, 1, -7]) { const wx = x - side * lz, wz = z + side * lx; dm = min(dm, side * (wx - roadX(wz))); }
-      if (dm >= 7) break; x += side * (7 - dm + 0.5); }
-    return ok && plainRow && x > qx * CH + 11 && x < qx * CH + CH - 11 && !(rivOf(z) && abs(z - RV.zr) < RV.W / 2 + 48) && ism(x, z) < -50 ? [x, z, side] : null; };      // (and not in the sea, nor on the shore of the island crossing)
+  const plainRow = hwc < 0.4 && twc < 0.15 && swc < 0.1 && snc < 0.1 && flwW(oz + CH / 2) < 0.05;
+  const plainHouse = (qx) => plainHouseOf(qx, cz);      // (land.js: where the house stands, and the level of its yard)
   // (a path is a straight run from a to b; what is marked is the distance to it, the least where several meet)
   const pathSeg = (ax, az, bx, bz) => { const ux = bx - ax, uz = bz - az, L2 = ux * ux + uz * uz || 1;
     for (let j = 0; j < M; j++) { const pz = oz + (j - 1) * GS; if (pz < min(az, bz) - 4 || pz > max(az, bz) + 4) continue;
@@ -1596,8 +1586,8 @@ function buildChunk(cx, cz) {
   if (R() < 0.34 && plainRow) { R(); R(); R(); }      // (the lots that used to place the house: still drawn, so that everything after them falls as it did)
   if (myHouse) {
     const z = myHouse[1], side = myHouse[2], x = myHouse[0];
-    if (!(vil.length && side > 0 && z > IS.zc + 15)) { drive(myHouse); drives.push([z, side]);
-      const yaw = side > 0 ? -PI / 2 : PI / 2, c = cos(yaw), sn = sin(yaw), y = hAt(x, z) - 0.05, wall = R(), roof = R();
+    if (!myHouse.dead) { drive(myHouse); drives.push([z, side]);
+      const yaw = side > 0 ? -PI / 2 : PI / 2, c = cos(yaw), sn = sin(yaw), y = plainHouseY(myHouse) - 0.05, wall = R(), roof = R();
       const old = R() < 0.25; stamp(old ? HOUSE : HOUSE3, x, y, z, yaw, wall, roof); dbgHouse = [x, y, z, yaw];      // mostly ground-level block houses; the old stilt house is the rarer one
       { const d0 = abs(x - roadX(z)), l0 = 3, l1 = d0 - 4.6; clear([x + (l0 + l1) / 2 * sn, z + (l0 + l1) / 2 * c], yaw, 4.4, l1 - l0); homes.push(z, side); }      // the drive: from the front of the house out through the gate to the road's edge
       // the yard: a post-and-rail fence with a gap for the gate, a spirit house in the front corner, flowering shrubs along the fence

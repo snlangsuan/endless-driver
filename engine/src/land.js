@@ -248,6 +248,29 @@ const watOf = (s) => { let T = WATS.get(s); if (T !== undefined) return T; T = n
 // (the level: the land as it would be without the temple; on the plain a little above the road, clear of the paddies' water. A place that turns
 // out to be under a reservoir has no temple.)
 const watY = (T) => { if (T.y === null) { watOff = true; const g = ground(T.x, T.z), wet = gw[0] > 0; watOff = false; T.y = T.hill ? g : roadY(T.z) + 0.3; if (wet) { T.dead = true; } } return T.y; };
+// A house in the fields beside the road (built in buildChunk): where it stands is drawn by lot from its chunk's place alone, so that every
+// chunk - and ground(), here - can know it. plainHouseOf(qx, cz): [x, z, side] of the house of chunk (qx, cz), or null; .y is the level its
+// yard is made (the land's own height at the house, found the first time it is asked); .dead: on the island crossing, where it is not built.
+// Its yard - the house, the wall round it, the spirit houses in its corner - lies on one level: on a slope the wall and the shrines followed the
+// ground down while the house stood level from its middle. ground() levels it (22 m along the road by 18 m deep, eased into the land over 7 m).
+const PHS = new Map(); let phOff = false;
+const plainHouseOf = (qx, cz) => { const key = qx * 1048576 + cz; let P = PHS.get(key); if (P !== undefined) return P; P = null;
+  const C = 64, G = 2, oz = cz * C, zm = oz + C / 2;
+  if (hillW(zm) < 0.4 && townW(zm) < 0.15 && seaW(zm) < 0.1 && snowW(zm) < 0.1 && flwW(zm) < 0.05) {      // (no houses where the flower fields come up to the road)
+    const H = rng(ph(qx, cz + 7717) * 4294967296), ok = H() < 0.34, z0 = Math.round((oz + 8 + H() * (C - 16)) / G) * G, side = H() < 0.5 ? 1 : -1; let z = z0;
+    // (on the side the power line runs down, the mouth of the drive is kept 4 m clear of the poles - one every 40 m - and of the kilometre stone)
+    if (side > 0) { const p0 = Math.round(z / 40) * 40, p = rp(p0, 5.6)[1]; if (abs(z - p) < 4.5) z = Math.round((p + (z >= p ? 4.5 : -4.5)) / G + (z >= p ? 0.5 : -0.5)) * G;      // (measured where the pole really stands: on a bend square off the road it is carried along z)
+      const s = Math.round((z - 3) / 1000) * 1000 + 3; if (abs(z - s) < 4) z = s + 5; }
+    let x = roadX(z) + side * (17 + H() * 13);
+    // (the yard's wall reaches 9 m toward the road and 10 m along it each way of the house: where the road bends toward the yard, a corner or the
+    // wall along the side stood on the road. Every point of the wall is kept 7 m from the road's middle - the house moves back as far as it must.)
+    for (let it = 0; it < 4; it++) { let dm = 1e9;
+      for (let lx = -10; lx <= 10; lx += 2.5) for (const lz of [9, 1, -7]) { const wx = x - side * lz, wz = z + side * lx; dm = min(dm, side * (wx - roadX(wz))); }
+      if (dm >= 7) break; x += side * (7 - dm + 0.5); }
+    if (ok && x > qx * C + 11 && x < qx * C + C - 11 && !(rivOf(z) && abs(z - RV.zr) < RV.W / 2 + 48) && ism(x, z) < -50) {      // (and not in the sea, nor on the shore of the island crossing)
+      P = [x, z, side]; P.y = null; P.dead = !!(side > 0 && isOf(zm) && abs(zm - IS.zc) < 240 && z > IS.zc + 15); } }
+  if (PHS.size > 4000) PHS.clear(); PHS.set(key, P); return P; };
+const plainHouseY = (P) => { if (P.y === null) { const w = gw[0]; phOff = true; P.y = ground(P[0], P[1]); phOff = false; gw[0] = w; } return P.y; };
 function ground(x, z) {
   const rx = roadX(z), d = abs(rdist(x, z)), zr = rzs, hpz = hpW(z), tw = townW(z), hw = hillW(z) * (1 - tw), sea = seaW(z), fv = flwW(z), pad = sm(mix(VERGE - 8, 6.5, fv), mix(VERGE + 4, 8.5, fv), d) * (1 - sm(0, 0.15, hillW(z))) * (1 - tw) * (1 - seaZ(z)) * (1 - plantW(z)) * (1 - sm(0, 0.15, snowW(z)));
   let h = (hpz > 0 ? mix(roadY(zr), roadY(z), sm(8, 40, d)) : roadY(z)) + sm(5, 30, d) * (1 - pad) * (1 - tw) * (fbm(x * 0.03 + 7, z * 0.03, 3) - 0.5) * 1.3;
@@ -348,6 +371,13 @@ function ground(x, z) {
           if (a < L - 28 && abs(z - T.z) < 12) { const k = (1 - sm(7.5, 12, abs(z - T.z))) * sm(3, 9, a);      // (the bank is 15 m wide on top: the way, and a verge each side with its row of trees)
           h = mix(h, mix(roadY(T.z), y, clamp((a - 6) / (L - 36), 0, 1)), k); if (k > 0.5) gw[0] = 0; }
           if (abs(x - T.x) < 39) { const k = (1 - sm(30, 39, abs(x - T.x))) * (1 - sm(25, 34, abs(z - T.z))); h = mix(h, y, k); if (k > 0.5) gw[0] = 0; } } } } }
+  // a house's yard in the fields: level (see plainHouseOf). The house faces the road; its yard runs 10 m (11 with the wall's foot) along the road
+  // each way of its middle, 9 m toward the road and 7 m back. Eased off over 7 m beyond, but never into the road's own edge.
+  if (!phOff && abs(x - roadX(z)) < 80) { const qx0 = floor(x / 64), cz0 = floor(z / 64);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const P = plainHouseOf(qx0 + a, cz0 + b); if (!P || P.dead) continue;
+      const sd = P[2], lx = (z - P[1]) * sd, lz = (P[0] - x) * sd; if (abs(lx) > 18 || lz < -15 || lz > 17) continue;
+      const k = (1 - sm(11, 18, abs(lx))) * (1 - sm(10, 17, lz)) * (1 - sm(8, 15, -lz)) * sm(4.8, 7, abs(rdist(x, z)));
+      if (k > 0) { h = mix(h, plainHouseY(P), k); if (k > 0.5) gw[0] = 0; } } }
   return h;
 }
 // The speed limit in force at z (km/h): 50 in town, 40 on the switchbacks, 60 on hill roads and in snow, 80 along the coast, 90 in open country.
