@@ -7,7 +7,7 @@ struct TO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
 @group(1) @binding(0) var<storage, read> cInst: array<vec4f>;
 @group(1) @binding(1) var<storage, read> cIdx: array<u32>;
 @vertex fn vsLeafC(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> LO { let j = cIdx[ii] * 3u; return leafV(vi, cInst[j], cInst[j + 1u], cInst[j + 2u]); }
-struct XO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) lp: vec3f, @location(3) @interpolate(flat) ln: vec3f, @location(4) @interpolate(flat) m: vec4f };
+struct XO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) lp: vec3f, @location(3) @interpolate(flat) ln: vec3f, @location(4) @interpolate(flat) m: vec4f, @location(5) @interpolate(flat) bs: vec3f, @location(6) @interpolate(flat) rt: vec2f };      // (bs: the box's size, rt: its turn and tilt - for its edges, fsBox)
 // a box (walls, floors, roof sheets, posts): a centre + turn about the vertical, b size + tilt about its long axis, c material + seed
 @vertex fn vsBox(@location(0) v: vec3f, @location(1) nv: vec3f, @location(2) a: vec4f, @location(3) b: vec4f, @location(4) c: vec4f) -> XO {
   var o: XO; var vv = v; var nn = nv;
@@ -33,7 +33,7 @@ struct XO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   }
   let w0 = lo + a.xyz;
   var wf = w0; if (c.w > 1.5 && c.w < 2.5) { let t = g.cam.w; wf.y += .10 * sin(w0.x * .42 + w0.z * .17 + t * 1.3) + .07 * sin(w0.z * .5 - w0.x * .2 + t * .9); }      // afloat: rides the swell
-  let w = wf; o.wp = w; o.n = vec3f(n.x * cy + n.z * sy, n.y, -n.x * sy + n.z * cy); o.lp = vv * b.xyz; o.ln = nv; o.m = c;
+  let w = wf; o.wp = w; o.n = vec3f(n.x * cy + n.z * sy, n.y, -n.x * sy + n.z * cy); o.lp = vv * b.xyz; o.ln = nv; o.m = c; o.bs = b.xyz; o.rt = vec2f(a.w, b.w);
   // Places far from the origin are drawn from where they stand relative to the eye, not from their world position: 40 km out a world
   // coordinate is only good to 4 mm, and every corner of every box would jitter from frame to frame.
   o.cp = g.vp * vec4f(lo + (a.xyz - g.cam.xyz) + vec3f(0., wf.y - w0.y, 0.), 1.);

@@ -921,16 +921,21 @@ fn pal(h: f32) -> vec3f {
     var idx = floor(h2(vec2f(sd * 91., 5.)) * 46.99); if (i.m.z < 0.) { idx = 48. + floor(h2(vec2f(sd * 57., 9.)) * 15.99); } if (named) { idx = 48. + floor(sd0 - 3.); } if (shopw) { idx = floor(sd0 - 100.); }
     if (shopw && idx == 4.) { sty = 2.; bg = vec3f(.42, .02, .02); fg = vec3f(.85, .62, .12); frame = 1.; }      // (a gold shop's: red, its letters gold)
     if (brand) { idx = 47.; bg = vec3f(.24, .07, .36); fg = vec3f(.97, .96, .92); }      // the made-up chain's colours: purple, white letters, a yellow line above and below
-    // (300 and over: the tofu shop's boards - render.js TOFU_SIGNS, in the sheet's blue: a white lightbox, the name in black, the hanging board's in red)
-    if (spc) { idx = floor(sd0 - 300.); sty = 0.; frame = 1.; bg = vec3f(.90, .89, .85); fg = select(vec3f(.06, .06, .07), vec3f(.62, .05, .04), idx > .5); }
+    // (300 and over: the tofu shop's boards - render.js TOFU_CELLS, in the sheet's blue, each cell stretched over the whole face; the fraction
+    // its colours: under .25 white canvas, then yellow, black letters on both, lit from within; .5 to .75 navy cloth, white, unlit)
+    let fr3 = fract(sd0);
+    if (spc) { idx = floor(sd0 - 300.); sty = 0.; frame = 0.; bg = select(select(vec3f(.92, .90, .84), vec3f(.95, .76, .07), fr3 >= .25), vec3f(.05, .09, .28), fr3 >= .5);
+      fg = select(vec3f(.04, .04, .045), vec3f(.92, .92, .90), fr3 >= .5); }
     var ink = 0.;
-    if (hgt > wd * 1.4) {
+    if (spc) { let u = q.x / (wd * .96) + .5; let v = .5 - q.y / (hgt * .96);
+      if (u > 0. && u < 1. && v > 0. && v < 1.) { ink = textureSampleLevel(tSign, sMir, vec2f((idx % 4. + u) * 256., (floor(idx / 4.) + v) * 64.) / vec2f(2048., 2048.), 0.).b; } }
+    else if (hgt > wd * 1.4) {
       let u = q.x / (wd * .86) + .5; let v = .5 - q.y / (hgt * .92);
-      if (u > 0. && u < 1. && v > 0. && v < 1.) { let t4 = textureSampleLevel(tSign, sMir, vec2f(1024. + (idx % 16. + u) * 64., (floor(idx / 16.) + v) * 256.) / vec2f(2048., 2048.), 0.); ink = select(t4.r, t4.b, spc); }
+      if (u > 0. && u < 1. && v > 0. && v < 1.) { let t4 = textureSampleLevel(tSign, sMir, vec2f(1024. + (idx % 16. + u) * 64., (floor(idx / 16.) + v) * 256.) / vec2f(2048., 2048.), 0.); ink = t4.r; }
     } else {
       var tw = wd * .92; var th = tw / 4.; if (th > hgt * .86) { th = hgt * .86; tw = th * 4.; }
       let u = q.x / tw + .5; let v = .5 - q.y / th;
-      if (u > 0. && u < 1. && v > 0. && v < 1.) { let t4 = textureSampleLevel(tSign, sMir, vec2f((idx % 4. + u) * 256., (floor(idx / 4.) + v) * 64.) / vec2f(2048., 2048.), 0.); ink = select(t4.r, t4.b, spc); }
+      if (u > 0. && u < 1. && v > 0. && v < 1.) { let t4 = textureSampleLevel(tSign, sMir, vec2f((idx % 4. + u) * 256., (floor(idx / 4.) + v) * 64.) / vec2f(2048., 2048.), 0.); ink = t4.r; }
     }
     alb = mix(bg, fg, mix(ink, .25, ss(20., 55., dcb))) * (.9 + .1 * vn(q * 6.));
     // (an advertisement board - seed 200 + its place among the four + a fraction: the picture set in assets/ads.json, in a thin steel frame,
@@ -945,7 +950,11 @@ fn pal(h: f32) -> vec3f {
     if (sty > 1.5 && sty < 2.5) { alb *= .8 + .3 * vn(vec2f(q.x * 3., q.y * 40.) + sd * 9.); }
     if (sty > 2.5 && sty < 3.5) { alb = mix(alb, vec3f(.33, .27, .2), ss(.5, .8, vn(q * vec2f(2., 5.) + sd * 31.)) * .5); alb *= .85 + .15 * vn(vec2f(q.x * 30., q.y * 1.5)); }
     if (brand) { let vv = abs(q.y) / hgt; alb = mix(alb, vec3f(.95, .72, .08), step(.36, vv) * step(vv, .43)); }
-    emi = alb * nOp * 1.4 * step(0., i.m.z) * select(1., select(.0, .25, sty > 3.5), sty > 1.5); gloss = .25;      // (only the lightbox and the vinyl are lit from within; the painted boards are not)
+    emi = alb * nOp * 1.4 * step(0., i.m.z) * select(1., select(.0, .25, sty > 3.5), sty > 1.5) * select(1., select(0., .3, fr3 < .5), spc); gloss = .25;      // (only the lightbox and the vinyl are lit from within; the painted boards are not) (the tofu shop's canvas awning more softly: at full strength it glared, its letters lost)
+    // (the tofu shop's canvas and cloth as old as the shop: sun-faded, a grey grime in blotches and gathered along the foot of each bay, a rust-brown stain run down from its top)
+    if (spc) { let wq = vec2f(q.x, q.y); alb = mix(alb, dot(alb, vec3f(.33)) * vec3f(.95, .92, .85), .18);
+      alb = mix(alb, vec3f(.34, .31, .26), ss(.5, .85, vn(wq * vec2f(3., 5.) + sd0 * 7.)) * .28 + ss(-.2, -.5, q.y / max(hgt, .3)) * .3);
+      alb = mix(alb, vec3f(.36, .24, .13), ss(.62, .9, vn(vec2f(q.x * 9., q.y * .8) + sd0 * 3.)) * ss(-.1, .5, q.y / max(hgt, .3)) * .3); emi *= alb / max(bg, vec3f(.05)); }
     if (abs(i.ln.y) > .5 || (abs(i.ln.z) > .5 && abs(i.ln.x) > .5)) { alb = vec3f(.2); }
   }
   else if (mat == 24) {      // retaining wall of fitted rubble stone, pale mortar between
@@ -1016,10 +1025,22 @@ fn pal(h: f32) -> vec3f {
     gloss = .8;
   }
   else if (mat == 18) {      // painted cement render: soft blotches, red dust splashed up from the ground, streaks below the eaves
-    let hh = i.m.z * .5;
-    alb = pal(sd) * (.86 + .14 * vn(uv * 1.4 + sd * 9.)) * mix(.98, .93 + .1 * vn(uv * 11.), fN);
-    alb = mix(alb, vec3f(.36, .22, .14), ss(.7, 0., i.lp.y + hh) * .5 * step(.5, i.m.z));
-    alb = mix(alb, alb * .72, ss(.5, .85, vn(vec2f(uv.x * 2.2 + sd * 5., uv.y * .3))) * ss(.2, 1.2, i.lp.y + hh) * .35);
+    let hh = i.m.z * .5; let s0 = fract(sd);
+    let hx = select(i.lp.x, i.lp.z, abs(i.ln.x) > .5); let side = 1. - step(.5, abs(i.ln.y));
+    alb = pal(s0) * (.86 + .14 * vn(uv * 1.4 + s0 * 9.)) * mix(.98, .93 + .1 * vn(uv * 11.), fN);
+    // (a seed of 4 and over: bare grey cement, its lightness the fraction (4.1 dark .. 4.9 pale), with the faint lines of the boards it was cast
+    // against and the joints of its panels - the tofu shop's front and the block of flats beside it, chunks.js; weathered as the painted
+    // walls round it are, and as long: the same dust and streaks below, and a grime of its own in blotches, darker in the joints)
+    if (sd >= 4. && sd < 5.) { let gy = mix(.08, .62, fract(sd)); let cv = vec3f(gy, gy * .99, gy * .97) * (.82 + .26 * vn(vec2f(hx, i.wp.y) * 1.3 + sd * 7.)) * (.94 + .08 * vn(vec2f(hx, i.wp.y) * 12.));
+      let fb = abs(fract(i.wp.y / .3) - .5); let pj = max(abs(fract(i.wp.y / 1.2) - .5), abs(fract(hx / 1.8) - .5));      // (each .5 on a line)
+      let gr = ss(.4, .8, vn(vec2f(hx * .9, i.wp.y * .6) + sd * 3.)) * .5 + .15 * ss(.488, .5, pj) + ss(.5, .85, vn(vec2f(hx * 2.6 + sd * 5., i.wp.y * .12))) * .4;      // (blotches, the joints, and long rain streaks down from every ledge)
+      alb = mix(alb, mix(cv * (1. - .05 * ss(.47, .5, fb)) * (1. - .22 * ss(.488, .5, pj)), vec3f(.20, .18, .15) * (gy + .25), gr), side); }
+    let old = select(1., 1.5, sd >= 4.);
+    alb = mix(alb, vec3f(.36, .22, .14), min(1., ss(.7, 0., i.lp.y + hh) * .5 * old) * step(.5, i.m.z));
+    alb = mix(alb, alb * .72, ss(.5, .85, vn(vec2f(uv.x * 2.2 + s0 * 5., uv.y * .3))) * ss(.2, 1.2, i.lp.y + hh) * .35 * old);
+    if (sd >= 5.) { let upw = i.lp.y + abs(i.m.z) * .5; let q = vec2f(hx, i.wp.y);
+      let cr = ss(1., .0, (upw - (.6 + 3.2 * vn(vec2f(q.x * .35, sd * 13.)))) / 1.2 + (vn(q * 2.3) - .5) * 1.1) * side;
+      alb = mix(alb, mix(vec3f(.05, .10, .03), vec3f(.10, .16, .05), vn(q * 7.)) * (.75 + .5 * vn(q * 23.)), cr * .95); }
   }
   else if (mat == 19) { alb = vec3f(.60, .59, .56) * (.82 + .2 * vn(uv * 9.)) * mix(.96, .9 + .12 * vn(uv * 40.), 1. - ss(4., 12., dcb)); gloss = .15; }
   else if (mat == 12) { alb = vec3f(.50, .51, .52) * (.7 + .3 * abs(sin(i.lp.y * 21.))) * (.85 + .2 * vn(i.lp.xy * 5.)); gloss = .5; }   // steel guard rail, ribbed
@@ -1105,8 +1126,34 @@ fn pal(h: f32) -> vec3f {
       if (mat == 32) { sl.y = sin(uv.y * 11. * 6.2832) * .6; }
       if (mat == 16) { sl.y = .28 - 1.2 * ss(.0, .12, fract(uv.y / .17)) * ss(.24, .12, fract(uv.y / .17)); }
       nb = normalize(n - (Tub * sl.x + Tvb * sl.y) * kr); } }
+  // The face's own measure, for its edges: where on it this point is (fu, fv), how far that is from its nearer edges (du, dv, in metres), and
+  // which way, in the box's own terms, each edge lies (eu, ev).
+  var fu = i.lp.x; var fv = i.lp.y; var hu = i.bs.x * .5; var hv = i.bs.y * .5; var eu = vec3f(1., 0., 0.); var ev = vec3f(0., 1., 0.);
+  if (abs(i.ln.x) > .5) { fu = i.lp.z; hu = i.bs.z * .5; eu = vec3f(0., 0., 1.); }
+  else if (abs(i.ln.y) > .5) { fv = i.lp.z; hv = i.bs.z * .5; ev = vec3f(0., 0., 1.); }
+  let du = hu - abs(fu); let dv = hv - abs(fv); let fmin = min(hu, hv);
+  // (C) Nothing built has a knife edge: concrete and render are rounded off at every arris, a plank's corner is worn, a metal edge is folded.
+  // So within a few centimetres of a face's edge (a quarter of the face's lesser size, from 1 to 6 cm) the surface is turned toward the
+  // edge as a rounded corner turns, up to half way round - it catches the sun along the edge in a bright line, or falls into shade, as a real
+  // corner does - and on walls the paint there is rubbed thin and pale. Within 60 m (beyond it the round is less than a pixel); not on a
+  // gable's sloping roof, cloth, the lettered boards or glass.
+  { let bw = clamp(fmin * .25, .01, .06); let kb = (1. - ss(25., 60., dcb)) * step(.012, fmin) * f32(!(shp > .5 && shp < 1.5)) * f32(mat != 38 && mat != 23 && mat != 17 && mat != 56 && mat != 10);
+    if (kb > 0.) { let tu = 1. - ss(0., bw, du); let tv = 1. - ss(0., bw, dv);
+      let lb = normalize(i.ln + (eu * sign(fu) * tu + ev * sign(fv) * tv) * 1.4);
+      let ct = cos(i.rt.y); let st = sin(i.rt.y); let cy = cos(i.rt.x); let sy = sin(i.rt.x); let l2 = vec3f(lb.x, lb.y * ct - lb.z * st, lb.y * st + lb.z * ct);
+      let wb = vec3f(l2.x * cy + l2.z * sy, l2.y, -l2.x * sy + l2.z * cy);
+      nb = normalize(nb + (wb - n) * kb);
+      if (mat == 2 || mat == 6 || mat == 7 || mat == 8 || mat == 18 || mat == 41 || mat == 19) { alb = mix(alb, alb * 1.15 + .05, max(tu, tv) * .7 * kb); } } }
   var ao = 1.;
-  if (i.m.z > .5 && abs(i.ln.y) < .5 && mat != 38) { let hh = i.m.z * .5; ao = mix(.55, 1., ss(0., .45, hh - i.lp.y)) * mix(.72, 1., max(ss(0., .5, i.lp.y + hh), f32(mat == 6))); }      // (a shophouse's upper floors do not start at the ground)
+  // (B) What the sky cannot see into is darker in the shade than the open wall. The undersides of things - canopies, balconies, eaves, slabs -
+  // look at the ground, not the sky: lit by what comes up off the street, a little over half of it. Glass sits back in its frame, and its opening is
+  // shaded at its edges and most under its head (8-30 cm in, by the opening's size); a shutter, a shop's back wall and a door in its
+  // recess the same, under the floor over them. (The ground at the foot of a wall: below, as before.)
+  if (i.ln.y < -.5) { ao *= .55; }
+  if (abs(i.ln.y) < .5 && (mat == 17 || mat == 32 || mat == 31 || mat == 35 || mat == 3 || mat == 4) && fmin > .15) {
+    let rv = clamp(fmin * .3, .08, .3); let ed = min(du, dv); let top = hv - fv;
+    ao *= mix(.3, 1., ss(0., rv, ed)) * mix(.45, 1., ss(0., rv * 2.5, top)); }
+  if (i.m.z > .5 && abs(i.ln.y) < .5 && mat != 38) { let hh = i.m.z * .5; ao *= mix(.55, 1., ss(0., .45, hh - i.lp.y)) * mix(.72, 1., max(ss(0., .5, i.lp.y + hh), f32(mat == 6))); }      // (a shophouse's upper floors do not start at the ground)
   // A painted wall in a town that is lived in is not new either, and no two buildings are the same age (the seed's: from just painted to
   // long left). Under the top of it - the parapet, the eaves - black mould runs down in streaks, some short, some far; patches where the
   // paint has come away show the grey render; where it stands on the ground the damp rises into it, dark and a little green, to a ragged

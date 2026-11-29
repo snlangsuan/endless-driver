@@ -22,23 +22,23 @@ function e86Model(fetchOnly) {
   if (fetchOnly) return true;
   E86.C = pcBuild(ASSET.ae86, 'ae86'); return !!E86.C;
 }
-// The white car at home: parked on the apron of the tofu shop (chunks.js tofuOf, tofuCar - where it stands; the chunk makes it solid there).
-// A model of its own, beside the one that runs the passes (both may be in sight at once), built when the shop is within 450 m and kept;
-// set down once on its wheels, still, its lamps folded down, and drawn by pcDraw while it is near.
-const TOFU_P = { C: null, on: false, at: null };
+// The white car at home: one car, not two. Out of the hours it runs the passes (e86Hour, 04:00-06:00) it stands in the gap beside the tofu shop
+// (chunks.js tofuOf, tofuCar), nose to the street - the same model, E86.C, set down still there, its lamps folded down and dark; in those hours,
+// or while it is out on a pass, the gap is empty. It comes and goes only while the shop is out of sight or nearly - more than 120 m off - so
+// that it is never seen to vanish from the gap or appear in it. Solid while it stands there (collide.js solidAt asks TOFU_P), not made so by
+// the chunk, which is built once and knows no hour.
+const TOFU_P = { on: false, home: true, p: null };
 function tofuPark() {
   TOFU_P.on = false; if (typeof tofuOf !== 'function') return;
-  const s0 = floor(car.z / SEG); let T = null, p = null;
-  for (const s of [s0, s0 - 1, s0 + 1]) { const t = tofuOf(s); if (!t) continue; const q = tofuCar(t); if (hypot(q[0] - car.x, q[2] - car.z) < 450) { T = t; p = q; break; } }
-  if (!T) return;
-  if (!TOFU_P.C) { if (!e86Model(true) || !ASSET.ae86) return; TOFU_P.C = pcBuild(ASSET.ae86, 'ae86'); if (!TOFU_P.C) return; }
-  const C = TOFU_P.C, U = C.U;
-  if (TOFU_P.at !== T) { TOFU_P.at = T;
-    const [x, y, z, yaw] = p, cy = cos(yaw), hx = Math.fround(x), hy = Math.fround(y), hz = Math.fround(z), zf = z + cy * C.base / 2, zb = z - cy * C.base / 2;
-    U[0] = hx; U[1] = hy; U[2] = hz; U[3] = yaw; U[4] = x - hx; U[5] = y - hy; U[6] = z - hz; U[7] = atan2(roadYs(zf) - roadYs(zb), C.base);      // (pitched to the street's slope along it)
-    U[8] = 0; U[9] = 0; U[10] = 0; U[11] = 0; U[15] = 0; U[19] = 0; U[23] = 0; U[27] = 0; U[35] = 1;      // (wheels still and straight, no brake lamps, lamps down and dark)
-    Q.writeBuffer(C.ub, 0, U); }
-  TOFU_P.on = true;
+  const away = e86Hour() || !!E86.s, s0 = floor(car.z / SEG); let p = null, dm = 1e9;
+  for (const s of [s0, s0 - 1, s0 + 1]) { const t = tofuOf(s); if (!t) continue; const q = tofuCar(t), d = hypot(q[0] - car.x, q[2] - car.z); if (d < dm) { dm = d; p = q; } }
+  if (E86.s || !p || dm > 120) TOFU_P.home = !away;
+  if (!TOFU_P.home || !p || dm > 450 || !e86Model()) return;
+  const C = E86.C, U = C.U, [x, y, z, yaw, pit] = p, hx = Math.fround(x), hy = Math.fround(y), hz = Math.fround(z);
+  U[0] = hx; U[1] = hy; U[2] = hz; U[3] = yaw; U[4] = x - hx; U[5] = y - hy; U[6] = z - hz; U[7] = pit;      // (pitched to the ground under it)
+  U[8] = 0; U[9] = 0; U[10] = 0; U[11] = 0; U[15] = 0; U[19] = 0; U[23] = 0; U[27] = 0; U[35] = 1;      // (wheels still and straight, no brake lamps, lamps down and dark)
+  U[39] = U[43] = 100; Q.writeBuffer(C.ub, 0, U);      // (no other car's lamps on its reflectors: pcUpdate tells it only while it runs)
+  TOFU_P.on = true; TOFU_P.p = p;
 }
 const e86Pass = (z) => { const s = floor(z / SEG); return zoneOf(s) === 1 && !tunS(s) ? { s, q: z / SEG - s - 0.5 } : null; };
 // --------------------------------------------------------------------------------------------------------- three abreast

@@ -27,11 +27,28 @@ const SIGNS = ['อาหารตามสั่ง', 'ก๋วยเตี๋
   'อะไหล่ยนต์', 'ร้านหนังสือ', 'เครื่องเขียน', 'ถ่ายรูปด่วน', 'มือถือ ซิม', 'เบเกอรี่', 'ส้มตำ ไก่ย่าง', 'โจ๊ก ต้มเลือดหมู', 'เสื้อผ้าแฟชั่น', 'รองเท้า กระเป๋า', 'หอพัก ห้องว่าง', 'ให้เช่า', 'ขายส่ง ขายปลีก', 'น้ำแข็ง น้ำดื่ม', 'ข้าวแกง', 'ขนมไทย',
   'ผลไม้สด', 'เครื่องใช้ไฟฟ้า', 'เฟอร์นิเจอร์', 'ร้านแว่นตา', 'อู่ซ่อมรถ', 'ล้างอัดฉีด', 'ยางรถยนต์', 'แก๊ส', 'ข้าวสาร', 'ของฝาก', 'นวดแผนไทย', 'โรงรับจำนำ', 'ปุ๋ย ยาเกษตร', 'อาหารสัตว์', 'เปิด 24 ชม.', '1 มาร์ท',
   'ตัวเมือง', 'ตลาดสด', 'วัด', 'โรงเรียน', 'ชายหาด', 'น้ำตก', 'อุทยาน', 'ขับช้าๆ', 'เขตชุมชน', 'ลดความเร็ว', 'ระวังทางโค้ง', 'จุดชมวิว', 'ที่พักริมทาง', 'สะพาน', 'ใช้เกียร์ต่ำ', 'เดินทางปลอดภัย'];
-const TOFU_SIGNS = ['みどり豆腐店', 'とうふ'];
+// The tofu shop's lettered and patterned boards (chunks.js, the tofu unit): each a whole board's face, laid out in metres on a board of its
+// size [w, h] - the shader (scene.wgsl: a seed of 300 + the cell) stretches the cell over the whole face, so drawn in the board's own metres it
+// comes out true. t(text, x, y, size, max width): a line of it, centred on (x, y), y downward. Cells: 0-3 the awning's front bays (the yellow
+// とうふ / 油あげ, then 手づくりの店 over みどり | 豆腐 | 店), 4 its end over the gap (とうふ, downward), 5 plain canvas, 6-8 the notices pasted on
+// the window, 9 the shop curtain (のれん): its crest, a ring round a diamond of four, and a band along its foot.
+const TOFU_CELLS = [
+  [1.23, 0.8, (t) => { t('とうふ', 0, -0.16, 0.32, 1.05); t('油あげ', 0, 0.2, 0.32, 1.05); }],
+  [0.957, 0.8, (t) => { t('手づくり', 0.1, -0.26, 0.18, 0.75); t('みどり', 0, 0.11, 0.44, 0.92); }],
+  [0.957, 0.8, (t) => { t('の店', -0.2, -0.26, 0.18, 0.5); t('豆腐', 0, 0.11, 0.46, 0.9); }],
+  [0.957, 0.8, (t) => { t('店', 0, 0.11, 0.48, 0.8); }],
+  [0.75, 1.325, (t) => { ['と', 'う', 'ふ'].forEach((c, i) => t(c, 0, -0.32 + i * 0.3, 0.27, 0.5)); }],
+  [1, 1, () => {}],
+  [1.1, 0.28, (t) => { [...'おいしい'].forEach((c, i) => t(c, -0.39 + i * 0.26, 0, 0.2, 0.22)); }],
+  [1.1, 0.28, (t) => { [...'豆腐は'].forEach((c, i) => t(c, -0.39 + i * 0.26, 0, 0.2, 0.22)); }],
+  [1.1, 0.28, (t) => { [...'国産大豆'].forEach((c, i) => t(c, -0.39 + i * 0.26, 0, 0.2, 0.22)); }],
+  [0.43, 1.03, (t, x) => { x.lineWidth = 0.035; x.beginPath(); x.arc(0, -0.08, 0.14, 0, Math.PI * 2); x.stroke();
+    for (const [dx, dy] of [[0, -0.055], [0.055, 0], [0, 0.055], [-0.055, 0]]) { x.beginPath(); x.moveTo(dx, -0.08 + dy - 0.045); x.lineTo(dx + 0.045, -0.08 + dy); x.lineTo(dx, -0.08 + dy + 0.045); x.lineTo(dx - 0.045, -0.08 + dy); x.closePath(); x.fill(); }
+    x.fillRect(-0.25, 0.36, 0.5, 0.05); }]];
 // The sign texture: the words in the top half (2048 x 1024), and in the bottom half four advertisement pictures, 1024 x 512 each (ADS, below).
 const vSign = (() => {
   const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 2048; const x = cv.getContext('2d'), FONT = '"Sukhumvit Set", Thonburi, "Noto Sans Thai", Sarabun, "Leelawadee UI", Tahoma, sans-serif';
-  x.fillStyle = '#000'; x.fillRect(0, 0, 2048, 2048); x.fillStyle = '#f00'; x.textAlign = 'center'; x.textBaseline = 'middle';      // (the words in red only: see TOFU_SIGNS)
+  x.fillStyle = '#000'; x.fillRect(0, 0, 2048, 2048); x.fillStyle = '#f00'; x.textAlign = 'center'; x.textBaseline = 'middle';      // (the words in red only: see TOFU_CELLS)
   const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'grapheme' }) : null;
   SIGNS.forEach((t, i) => {
     x.font = '700 40px ' + FONT; const w = x.measureText(t).width, k = Math.min(1, 236 / w), cx = (i % 4) * 256 + 128, cy = floor(i / 4) * 64 + 34;
@@ -39,13 +56,13 @@ const vSign = (() => {
     const cl = (seg ? [...seg.segment(t)].map((q) => q.segment) : [...t]).filter((q) => q.trim()).slice(0, 8), n = cl.length, fs = Math.min(40, 236 / n * 0.86); x.font = '700 ' + fs + 'px ' + FONT;
     cl.forEach((ch, j) => x.fillText(ch, 1024 + (i % 16) * 64 + 32, floor(i / 16) * 256 + 128 + (j - (n - 1) / 2) * (236 / n)));
   });
-  // A few boards say what no Thai shop does - the tofu shop's (chunks.js tofuOf), in Japanese: written in the blue of the same cells, which the
-  // words (in red) leave free, so that the sheet keeps its plan; a board's seed of 300 and over reads them (scene.wgsl). Mincho, as on the car's doors.
-  { const JF = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; x.globalCompositeOperation = 'lighter'; x.fillStyle = '#00f';
-    TOFU_SIGNS.forEach((t, i) => { x.font = '700 44px ' + JF; const w = x.measureText(t).width, k = Math.min(1, 236 / w), cx = (i % 4) * 256 + 128, cy = floor(i / 4) * 64 + 34;
-      x.save(); x.translate(cx, cy); x.scale(k, 1); x.fillText(t, 0, 0); x.restore();
-      const cl = [...t], n = cl.length, fs = Math.min(46, 236 / n * 0.86); x.font = '700 ' + fs + 'px ' + JF;
-      cl.forEach((ch, j) => x.fillText(ch, 1024 + (i % 16) * 64 + 32, floor(i / 16) * 256 + 128 + (j - (n - 1) / 2) * (236 / n))); });
+  // A few boards say what no Thai shop does - the tofu shop's (chunks.js tofuOf, TOFU_CELLS above), in Japanese: drawn in the blue of the same
+  // cells, which the words (in red) leave free, so that the sheet keeps its plan; a board's seed of 300 and over reads them (scene.wgsl). Mincho, as on the car's doors.
+  { const JF = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; x.globalCompositeOperation = 'lighter'; x.fillStyle = x.strokeStyle = '#00f';
+    TOFU_CELLS.forEach(([w, h, draw], i) => { x.save(); x.beginPath(); x.rect((i % 4) * 256, floor(i / 4) * 64, 256, 64); x.clip();
+      x.translate((i % 4) * 256 + 128, floor(i / 4) * 64 + 32); x.scale(256 / (w * 0.96), 64 / (h * 0.96));      // (metres on the board; the shader leaves 2% at each edge)
+      const t = (s, cx, cy, size, mw) => { x.save(); x.font = '700 100px ' + JF; const m = x.measureText(s).width * size / 100, k = mw && m > mw ? mw / m : 1; x.translate(cx, cy); x.scale(size / 100 * k, size / 100); x.fillText(s, 0, 0); x.restore(); };
+      draw(t, x); x.restore(); });
     x.globalCompositeOperation = 'source-over'; }
   const tx = device.createTexture({ size: [2048, 2048], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
   Q.copyExternalImageToTexture({ source: cv }, { texture: tx }, [2048, 2048]);

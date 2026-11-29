@@ -471,7 +471,7 @@ function warpTo(kind) {
   // forgotten too). Set down in the middle of the hairpins, as the other kinds are in theirs, the car was already past where it appears,
   // and it never came.)
   if (kind === 'pass') { const s = floor(z / SEG); z = (s + 0.5 + PASS_Q - 0.117) * SEG; d = 1; if (typeof E86 !== 'undefined') E86.done = null; }
-  const L = kind === 'tofu' ? -1.7 * d : clamp(rdist(car.x, car.z), -1.8, 1.8), q = rp(z, L),      // (to the shop: in the left-hand lane, as traffic keeps)
+  const L = kind === 'tofu' ? 1.7 * d : clamp(rdist(car.x, car.z), -1.8, 1.8), q = rp(z, L),      // (to the shop: in the lane on its side, the left-hand one, as traffic keeps)
    hd = atan2(roadSl(z), 1) + (d < 0 ? PI : 0);
   car.x = q[0]; car.z = q[1]; car.y = surf(car.x, car.z, roadYs(car.z) + 1); car.yaw = hd; if (car.hd !== undefined) car.hd = hd; car.v = 0; if (car.slip !== undefined) car.slip = 0; car.ly = 0; car.lp = 0;
   if (typeof E86 !== 'undefined') { E86.s = null; E86.st = 'idle'; }

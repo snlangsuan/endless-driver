@@ -8,6 +8,9 @@ function solidAt(x, z, y, r = 0.85) {      // (r: asked with a wider circle, it 
     for (let i = 0; i < A.length; i += 8) { const dx = x - A[i], dz = z - A[i + 1], hx = A[i + 4], hz = A[i + 5], rr = hx + hz + r; if (abs(dx) > rr || abs(dz) > rr) continue;
       if (A[i + 6] > y + 1.25 || A[i + 7] < y + 0.45) continue;
       const ex = max(abs(dx * A[i + 2] - dz * A[i + 3]) - hx, 0), ez = max(abs(dx * A[i + 3] + dz * A[i + 2]) - hz, 0), d = r - Math.sqrt(ex * ex + ez * ez); if (d > pen) pen = d; } }
+  // (and the white car where it stands parked beside the tofu shop, when it is there: ae86.js tofuPark)
+  if (typeof TOFU_P !== 'undefined' && TOFU_P.on && TOFU_P.p) { const P = TOFU_P.p, dx = x - P[0], dz = z - P[2], c = cos(P[3]), s = sin(P[3]);
+    if (P[1] - 0.05 <= y + 1.25 && P[1] + 1.3 >= y + 0.45) { const ex = max(abs(dx * c - dz * s) - 0.85, 0), ez = max(abs(dx * s + dz * c) - 2.15, 0), d = r - Math.sqrt(ex * ex + ez * ez); if (d > pen) pen = d; } }
   // (and people: nobody is driven through - each within reach of the car stops it as a post would)
   for (let i = 0; i < PNEAR.length; i += 2) { const d = r + 0.3 - Math.hypot(x - PNEAR[i], z - PNEAR[i + 1]); if (d > pen) pen = d; }
   return pen;
