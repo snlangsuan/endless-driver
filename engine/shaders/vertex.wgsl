@@ -97,7 +97,7 @@ struct PcO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) 
 // swing from the hip by turns and the knee of the one coming forward bends, the arms swing against the legs, the body rises a little at each
 // step; it goes along its way and back, by the distance gone - so its feet do not slide - turning round at each end. Standing, it shifts its
 // weight, looks about, and one in three holds a forearm up - a telephone, a bag.
-struct PpO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) lp: vec3f, @location(3) @interpolate(flat) pk: vec3f };
+struct PpO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) lp: vec3f, @location(3) @interpolate(flat) pk: vec4f };      // (pk.w: the open car's floor, for its driver - fsPpl)
 // A market's fruit (render.js FRUIT): a ball at a.xyz, a.w its radius; b.x its kind, b.y its own number - which turns it, so that no two lie
 // alike. Mangoes are long, and lie on their sides; rose apples are bell-shaped, narrower at the stalk.
 // (Sacks, eggs and coconuts are balls of the same pipeline: kinds 8, 9, 10.)
@@ -127,7 +127,7 @@ struct PpO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) 
   q = prx(q, vec3f(0.), tl); m = prx(m, vec3f(0.), tl);
   q = vec3f(q.x * cy + q.z * sy, q.y, -q.x * sy + q.z * cy); m = vec3f(m.x * cy + m.z * sy, m.y, -m.x * sy + m.z * cy);
   let rel = (a.xyz - g.cam.xyz) + q * a.w;
-  var o: PpO; o.cp = g.vp * vec4f(rel, 1.); o.wp = rel + g.cam.xyz; o.n = m; o.lp = p0; o.pk = vec3f(b.x, b.y, 0.); return o;
+  var o: PpO; o.cp = g.vp * vec4f(rel, 1.); o.wp = rel + g.cam.xyz; o.n = m; o.lp = p0; o.pk = vec4f(b.x, b.y, 0., 0.); return o;
 }
 fn prx(p: vec3f, piv: vec3f, a: f32) -> vec3f { let d = p - piv; let c = cos(a); let s = sin(a); return piv + vec3f(d.x, d.y * c - d.z * s, d.y * s + d.z * c); }
 @vertex fn vsPpl(@location(0) p0: vec3f, @location(1) n0: vec3f, @location(2) pw: vec3f, @location(3) a: vec4f, @location(4) b: vec4f, @location(5) c: vec4f) -> PpO {
@@ -205,7 +205,7 @@ fn prx(p: vec3f, piv: vec3f, a: f32) -> vec3f { let d = p - piv; let c = cos(a);
     let ps = sdv * max(2.3 - dl, 0.) * ss(.5, 4., g.sunCol.w); base = vec3f(base.x + ps.x, base.y, base.z + ps.y); }
   let rel = (base - g.cam.xyz) + vec3f(q.x * cy + q.z * sy, q.y, -q.x * sy + q.z * cy);
   m = normalize(m);
-  var o: PpO; o.cp = g.vp * vec4f(rel, 1.); if (gone) { o.cp = vec4f(2., 2., 2., 1.); } o.wp = rel + g.cam.xyz; o.n = vec3f(m.x * cy + m.z * sy, m.y, -m.x * sy + m.z * cy); o.lp = p0; o.pk = vec3f(pw.x, sd, c.y); return o;
+  var o: PpO; o.cp = g.vp * vec4f(rel, 1.); if (gone) { o.cp = vec4f(2., 2., 2., 1.); } o.wp = rel + g.cam.xyz; o.n = vec3f(m.x * cy + m.z * sy, m.y, -m.x * sy + m.z * cy); o.lp = p0; o.pk = vec4f(pw.x, sd, c.y, c.x + .59); return o;      // (c.x: where the driver is set, 0.34 m under the car's ground - playercar.js DRV; the cabin's floor 0.25 m over that ground: at 0.15 his shins still showed under the body)
 }
 // A lamp's glow (render.js STROLL): a disc facing the eye at ps.xyz (from the eye), ps.w across; at.xy the way the lamp points.
 struct GlO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) k: f32, @location(2) wp: vec3f };

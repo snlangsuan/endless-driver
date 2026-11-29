@@ -179,13 +179,16 @@ function drive(dt) {
   // never more turning than presses the car sideways at 11 m/s2. (A first try was much gentler - 0.4 s to full lock, 8 m/s2 - and went too far
   // the other way: short taps, which is how keys are steered with, did next to nothing.) At town speeds the car turns as quickly as before; at
   // 70 km/h about half as quickly, at 110 two fifths. The self-driving steers by its own rule, unchanged.
-  // (And the faster, the less: full lock asks no more sideways pull than 11 m/s2 at town speeds, falling to 6.5 m/s2 by 120 km/h - at 100 km/h a
-  // bend of some 105 m, where it was 70 m and the car was off the road at a touch - and the wheel comes over a little more slowly too, from a sixth
-  // of a second to full lock in town to a quarter on the open road. steerA: that pull, by speed. (A first try fell to 4 m/s2 and near half a
-  // second - 190 m at 100 km/h: too stiff, the car hard to turn into the road's own bends.)
-  // Nudged with the keys while the self-driving drives, the same limit: it turned the car twice as hard again, 25 m/s2 at 100 km/h.)
-  const steerA = (v) => 11 - 4.5 * sm(12, 34, abs(v)), steerY = (v) => clamp(v / 5, -1, 1) * min(1.7, steerA(v) / max(abs(v), 1));
-  if (auto.on) { car.sm = 0; const dy = st * dt * steerY(car.v); if (DRIFT && car.hd !== undefined && abs(car.v) > 4) car.hd += dy; else car.yaw += dy; }      // (slow, there is no slide - car.hd is the nose's way, below - so the wheel turns the nose; turning car.hd there was undone, and the car could not steer)
+  // (And the faster, the less: full lock asks no more sideways pull than 8.5 m/s2 at town speeds, falling to 5.5 m/s2 by 120 km/h - at 100 km/h
+  // a bend of some 125 m - and the wheel comes over steadily, not at once: from 0.28 s to full lock in town to 0.4 s on the open road, so that
+  // a tap of the key is a small correction and only a key held turns hard; let go, it comes back to the middle quickly as before.
+  // steerA: that pull, by speed. (Tried: 11 falling to 4 m/s2 with near half a second at speed - stiff, hard to follow the road's bends;
+  // then 11 falling to 6.5 with a sixth of a second - a touch of the key and the car darted.)
+  // (Not the self-driving's: it steers by its own rule, the one its line is planned with - rate, above. Held to this one too, by mistake, it could
+  // turn a third as hard at 70 km/h as it planned to: it ran wide out of every bend to the road's edge, its tail over the verge, and sawed
+  // the wheel from lock to lock all the way down.)
+  const steerA = (v) => 8.5 - 3 * sm(12, 34, abs(v)), steerY = (v) => clamp(v / 5, -1, 1) * min(1.7, steerA(v) / max(abs(v), 1));
+  if (auto.on) { car.sm = 0; const dy = st * dt * 1.7 * clamp(car.v / 5, -1, 1) / (1 + abs(car.v) * 0.03); if (DRIFT && car.hd !== undefined && abs(car.v) > 4) car.hd += dy; else car.yaw += dy; }      // (slow, there is no slide - car.hd is the nose's way, below - so the wheel turns the nose; turning car.hd there was undone, and the car could not steer)
   else {
     // (On keys, drifting: a key is all the wheel at once, held or not - so how long it has been held stands for how far the wheel is turned.
     // car.keyT: seconds the key of this side has been down (it falls back quickly once let go, or the other pressed): the slide below grows
@@ -194,7 +197,7 @@ function drive(dt) {
     const KEYS = typeof PAD === 'undefined' || !PAD.on, rawS = st;
     if (KEYS && rawS !== 0 && rawS * (car.keyS || 0) > 0) car.keyT = (car.keyT || 0) + dt; else car.keyT = max(0, (car.keyT || 0) - dt * (rawS === 0 ? 2.5 : 8));
     if (rawS !== 0) car.keyS = Math.sign(rawS);
-    const cur = car.sm || 0, k = (st === 0 || st * cur < 0 ? 9 : 6) * (1 - 0.35 * sm(12, 34, abs(car.v))) * dt; car.sm = cur + clamp(st - cur, -k, k); st = car.sm;
+    const cur = car.sm || 0, k = (st === 0 || st * cur < 0 ? 9 : 3.6) * (1 - 0.35 * sm(12, 34, abs(car.v))) * dt; car.sm = cur + clamp(st - cur, -k, k); st = car.sm;
     // (a help that turned the car's way back along the road when the keys were let go was tried, and taken out: off the road, steering back
     // toward it, it turned the car away again as soon as the key was up - the car would not come back onto the road)
     // (drifting by hand, the wheel steers the car's path as the self-driving's does - the slide is laid over it below; car.turn: how fast the
@@ -235,7 +238,18 @@ function drive(dt) {
     // (the self-driving's own steering adds to the slide - less on the switchbacks, and the bend's pull a little less too: swinging across the
     // road for the gutter, it had the car 50 degrees sideways before the bend, and then snatched back as the wheels went in)
     const hpS = hpW(car.z) > 0.05, base = auto.on ? clamp(lat / (5.5 * grip), -1, 1) * (hpS ? 0.66 : 0.75) + st * (hpS ? 0.3 : 0.55) : over * 0.85 * (typeof PAD === 'undefined' || !PAD.on ? 0.25 + 0.75 * sm(0.12, 1.1, car.keyT || 0) : 1), kick = auto.on ? 0 : 0.55 * hb * (Math.sign(st || car.slip || 0));
-    const ts = gq * (1 + 0.3 * (1 - grip)) * clamp((base * (auto.on ? 1 : 0.6 + 0.8 * pw) + kick), auto.on ? -1 : -1.05, auto.on ? 1 : 1.05) * 1.05 * clamp((abs(car.v) - 5) / 7, 0, 1), cur = wr(car.yaw - car.hd);      // (up to 60 degrees, from 30 km/h on; by hand to 66 on the throttle)
+    let ts = gq * (1 + 0.3 * (1 - grip)) * clamp((base * (auto.on ? 1 : 0.6 + 0.8 * pw) + kick), auto.on ? -1 : -1.05, auto.on ? 1 : 1.05) * 1.05 * clamp((abs(car.v) - 5) / 7, 0, 1), cur = wr(car.yaw - car.hd);      // (up to 60 degrees, from 30 km/h on; by hand to 66 on the throttle)
+    // (and no more than keeps the whole car on the road: its four corners, as it is drawn turned about the point 1 m ahead of its middle
+    // (playercar.js pcPose), within the asphalt and its edge - 3.95 m from the middle, 4.4 over a pass with its gutter - as the white car's
+    // are (ae86.js). The tail swung out over the verge in the bends with no rail to keep it - pcSlideRoom minds only things standing there.
+    // Held off already, the car's middle itself out at the edge, it is left as it is: cut to nothing there, the slide would snap straight.)
+    if (auto.on) { const hd0 = car.hd, ss = Math.sign(ts) || 1, lim = (hpW(car.z) > 0.05 ? 4.4 : 3.95) + svW(car.z);
+      const at = (sl) => { const y = hd0 + sl, c = cos(y), sn = sin(y), ox = car.x + sin(hd0) - sin(y), oz = car.z + cos(hd0) - cos(y); let m = 0;
+        for (const [lx, lz] of [[0.9, -2.05], [-0.9, -2.05], [0.9, 2.0], [-0.9, 2.0]]) m = max(m, abs(rdist(ox + lx * c + lz * sn, oz - lx * sn + lz * c))); return m; };
+      // (the share of the slide left, smoothed - down over a fifth of a second, back up over most of a second - so that it does not flick between
+      // the whole slide and a part of it from one frame to the next, the nose twitching all down the road)
+      let kR = 1; if (abs(ts) > 0.02 && at(0) < lim && !window.NO_ROADK) { let s2 = abs(ts); while (s2 > 0 && at(ss * s2) > lim) s2 -= 0.04; kR = max(s2, 0) / abs(ts); }
+      const kP = car.roadK ?? 1; car.roadK = kP + (kR - kP) * (1 - exp(-dt * (kR < kP ? 5 : 1.2))); ts *= car.roadK; }
     // (the self-driving holds no more of the slide than leaves its tail clear of the posts, lamp posts, rails and parked things by the road: it
     // looks along its way and straightens before it gets there - see pcSlideRoom; the slide eased back in as the way clears)
     // (racing the rival, side by side with it or while the lead changes hands, it drives straight: two cars sliding side by side came together -

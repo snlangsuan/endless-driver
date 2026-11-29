@@ -1542,6 +1542,9 @@ struct UnO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) 
   return vec4f(c * (1. - .6 * ss(60., 160., distance(i.wp, g.cam.xyz))), 1.);
 }
 @fragment fn fsPpl(i: PpO, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
+  // (the open car's driver: nothing of him below the car's floor - seen from under the car, his feet and shins showed through the floor and
+  // under the sill however he was seated; the floor pan is at pk.w)
+  if (i.pk.z > 3.5 && i.wp.y < i.pk.w) { discard; }
   var n = normalize(i.n); let L = g.sun.xyz; let pr = i32(i.pk.x + .5); let sd = i.pk.y; let lp = i.lp; let gm = pr >= 20;
   let r1 = fract(sd * 17.31); let r2 = fract(sd * 29.7); let r3 = fract(sd * 41.9); let r4 = fract(sd * 53.3);
   // (pk.z 4: the open car's driver - a man in a white T-shirt and shorts, a black cap)
