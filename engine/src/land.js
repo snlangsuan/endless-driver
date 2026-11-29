@@ -254,10 +254,16 @@ const watY = (T) => { if (T.y === null) { watOff = true; const g = ground(T.x, T
 // Its yard - the house, the wall round it, the spirit houses in its corner - lies on one level: on a slope the wall and the shrines followed the
 // ground down while the house stood level from its middle. ground() levels it (22 m along the road by 18 m deep, eased into the land over 7 m).
 const PHS = new Map(); let phOff = false;
+const phBend = (z) => { let m = 0; for (let dz = -15; dz <= 15; dz += 5) m = max(m, abs(roadSl(z + dz + 2.5) - roadSl(z + dz - 2.5)) / 5); return m; };      // (the road's curvature, 1 / radius, at its tightest within 15 m of z)
 const plainHouseOf = (qx, cz) => { const key = qx * 1048576 + cz; let P = PHS.get(key); if (P !== undefined) return P; P = null;
   const C = 64, G = 2, oz = cz * C, zm = oz + C / 2;
   if (hillW(zm) < 0.4 && townW(zm) < 0.15 && seaW(zm) < 0.1 && snowW(zm) < 0.1 && flwW(zm) < 0.05) {      // (no houses where the flower fields come up to the road)
-    const H = rng(ph(qx, cz + 7717) * 4294967296), ok = H() < 0.34, z0 = Math.round((oz + 8 + H() * (C - 16)) / G) * G, side = H() < 0.5 ? 1 : -1; let z = z0;
+    const H = rng(ph(qx, cz + 7717) * 4294967296), ok = H() < 0.6, z0 = Math.round((oz + 8 + H() * (C - 16)) / G) * G, side = H() < 0.5 ? 1 : -1;
+    // (A house and its drive are not put on a bend: a car turning in or out there is hidden round it, and a house square to the road's line
+    // would stand askew to the road beside it. Of the places in the chunk where the road runs straight enough - no tighter than 250 m radius for
+    // 15 m either way - the nearest to the one drawn; none, no house.)
+    let z = null; for (let t = 0; t <= C; t += G) { for (const zt of [z0 - t, z0 + t]) if (z === null && zt >= oz + 8 && zt <= oz + C - 8 && phBend(zt) < 1 / 250) z = zt; if (z !== null) break; }
+    if (z === null) { PHS.set(key, null); return null; }
     // (on the side the power line runs down, the mouth of the drive is kept 4 m clear of the poles - one every 40 m - and of the kilometre stone)
     if (side > 0) { const p0 = Math.round(z / 40) * 40, p = rp(p0, 5.6)[1]; if (abs(z - p) < 4.5) z = Math.round((p + (z >= p ? 4.5 : -4.5)) / G + (z >= p ? 0.5 : -0.5)) * G;      // (measured where the pole really stands: on a bend square off the road it is carried along z)
       const s = Math.round((z - 3) / 1000) * 1000 + 3; if (abs(z - s) < 4) z = s + 5; }
@@ -267,10 +273,16 @@ const plainHouseOf = (qx, cz) => { const key = qx * 1048576 + cz; let P = PHS.ge
     for (let it = 0; it < 4; it++) { let dm = 1e9;
       for (let lx = -10; lx <= 10; lx += 2.5) for (const lz of [9, 1, -7]) { const wx = x - side * lz, wz = z + side * lx; dm = min(dm, side * (wx - roadX(wz))); }
       if (dm >= 7) break; x += side * (7 - dm + 0.5); }
-    if (ok && x > qx * C + 11 && x < qx * C + C - 11 && !(rivOf(z) && abs(z - RV.zr) < RV.W / 2 + 48) && ism(x, z) < -50) {      // (and not in the sea, nor on the shore of the island crossing)
+    if (ok && phBend(z) < 1 / 220 && x > qx * C + 11 && x < qx * C + C - 11 && !(rivOf(z) && abs(z - RV.zr) < RV.W / 2 + 48) && ism(x, z) < -50) {      // (and not in the sea, nor on the shore of the island crossing)
       P = [x, z, side]; P.y = null; P.dead = !!(side > 0 && isOf(zm) && abs(zm - IS.zc) < 240 && z > IS.zc + 15); } }
+  // (two yards side by side ran into one another, each levelled to its own height: a house that would stand within 45 m along the road and
+  // 40 m across of one on the same side - of the chunk before it, or of the one beside it nearer -x - is not built)
+  if (P) for (const [a, b] of [[-1, -1], [0, -1], [1, -1], [-1, 0]]) { const Q = plainHouseOf(qx + a, cz + b); if (Q && Q[2] === P[2] && abs(Q[1] - P[1]) < 45 && abs(Q[0] - P[0]) < 40) { P = null; break; } }
   if (PHS.size > 4000) PHS.clear(); PHS.set(key, P); return P; };
-const plainHouseY = (P) => { if (P.y === null) { const w = gw[0]; phOff = true; P.y = ground(P[0], P[1]); phOff = false; gw[0] = w; } return P.y; };
+// (The level: the land's own at the house - but never below the road. A yard dug down under the road's level, its cut bank against the
+// roadside ditch, would take all the road's water: where the land lies low the yard is filled up to a little above the road instead, as it is
+// done, and the drive climbs gently to it.)
+const plainHouseY = (P) => { if (P.y === null) { const w = gw[0]; phOff = true; P.y = max(ground(P[0], P[1]), roadY(P[1]) + 0.25); phOff = false; gw[0] = w; } return P.y; };
 function ground(x, z) {
   const rx = roadX(z), d = abs(rdist(x, z)), zr = rzs, hpz = hpW(z), tw = townW(z), hw = hillW(z) * (1 - tw), sea = seaW(z), fv = flwW(z), pad = sm(mix(VERGE - 8, 6.5, fv), mix(VERGE + 4, 8.5, fv), d) * (1 - sm(0, 0.15, hillW(z))) * (1 - tw) * (1 - seaZ(z)) * (1 - plantW(z)) * (1 - sm(0, 0.15, snowW(z)));
   let h = (hpz > 0 ? mix(roadY(zr), roadY(z), sm(8, 40, d)) : roadY(z)) + sm(5, 30, d) * (1 - pad) * (1 - tw) * (fbm(x * 0.03 + 7, z * 0.03, 3) - 0.5) * 1.3;
