@@ -25,6 +25,8 @@
     <div class="seg" id="cfCam" style="grid-template-columns:1fr 1fr 1fr"><button type="button" data-v="in" title="มองจากที่นั่งคนขับ">คนขับ</button><button type="button" data-v="back" title="กล้องตามหลังรถ เห็นทั้งคัน (V)">หลังรถ</button><button type="button" data-v="cine" title="ตัดสลับหลายมุมแบบภาพยนตร์ จอกว้าง 2.39:1 โทนสีแบบฟิล์ม ใช้ได้ระหว่างขับอัตโนมัติ (C)">ภาพยนตร์</button></div>
     <div class="skL" title="ใช้ได้ในโหมดดริฟต์ (ตั้งในเมนูการขับขี่)">คู่แข่ง (โหมดดริฟต์)</div>
     <div class="seg" id="cfRv" style="grid-template-columns:1fr 1fr"><button type="button" data-v="0" title="ไม่มีคู่แข่ง ถ้ากำลังแข่งอยู่ คู่แข่งจะแยกออกไปเอง">ปิด</button><button type="button" data-v="1" title="รถอีกคันตามมาจากด้านหลังแล้วแข่งกันแบบสูสี ผลัดกันนำผลัดกันตาม ขับ MX-5 เจอ GR86 ขับ GR86 เจอ MX-5">เปิด</button></div>
+    <div class="skL" title="หน้าปัดรอบเครื่องและความเร็วกลางจอ แบบของรถรุ่นที่กำลังขับ">หน้าปัด</div>
+    <div class="seg" id="cfGa" style="grid-template-columns:1fr 1fr"><button type="button" data-v="0" title="ซ่อนหน้าปัด">ปิด</button><button type="button" data-v="1" title="แสดงหน้าปัดรอบเครื่องและความเร็วกลางจอ">เปิด</button></div>
     <div class="skL" title="วาดแผนที่ไกลแค่ไหน ยิ่งใกล้ยิ่งลื่น (ไกลออกไปจะจางเป็นหมอก)">ระยะมองเห็น</div>
     <div class="seg" id="cfVw" style="grid-template-columns:1fr 1fr 1fr"><button type="button" data-v="1" title="380 ม.">ไกล</button><button type="button" data-v="0.75" title="285 ม.">กลาง</button><button type="button" data-v="0.55" title="210 ม.">ใกล้</button></div>
     <div class="skL" title="ล็อกจำนวนภาพต่อวินาทีให้คงที่ (สูงสุดไม่เกินที่จอแสดงได้)">ล็อกเฟรมเรต</div>
@@ -83,25 +85,25 @@
   </form>
 </dialog>
 <button id="fs" title="เต็มจอ (G)"><svg viewBox="0 0 24 24"><path id="fsI" d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
-<div id="mp" class="url">
-  <div id="mpH"><div id="mpE"><i></i><i></i><i></i></div><div id="mpT">ยังไม่ได้เลือกเพลง</div>
-    <button id="mpP" title="เพลงก่อนหน้า"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg></button>
-    <button id="mpS" title="เล่น / หยุด"><svg viewBox="0 0 24 24"><path id="mpSi" d="M8 5v14l11-7z"/></svg></button>
-    <button id="mpN" title="เพลงถัดไป"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
-  <div id="mpB"><div id="mpBf"></div></div>
-  <div id="mpX"><div id="mpS2">วางลิงก์ YouTube ในช่องด้านล่าง</div>
-    <div id="mpR"><span id="mpTm"><span id="mpC">0:00</span> / <span id="mpD">0:00</span></span><span class="sp"></span>
-      <button id="mpRs" title="เริ่มเล่นใหม่ตั้งแต่ต้น"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
-      <button id="mpLp" title="วนซ้ำ: ปิด"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zM17 17H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg><i id="mpL1">1</i></button>
-      <svg viewBox="0 0 24 24" style="opacity:.7"><path d="M4 9v6h4l5 4V5L8 9zM16 8.5a4.5 4.5 0 0 1 0 7z"/></svg><input id="mpV" type="range" min="0" max="100" value="60" title="ความดังเพลง">
-      <button id="mpL" title="ใส่ลิงก์"><svg viewBox="0 0 24 24"><path d="M10.6 13.4a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1.2 1.2 1.4 1.4 1.2-1.2a2 2 0 0 1 2.8 2.8l-3 3a2 2 0 0 1-2.8 0zM13.4 10.6a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1.2-1.2-1.4-1.4-1.2 1.2a2 2 0 0 1-2.8-2.8l3-3a2 2 0 0 1 2.8 0z"/></svg></button></div>
-    <input id="mpU" type="text" placeholder="ลิงก์ playlist หรือวิดีโอจาก YouTube" spellcheck="false"></div>
-</div>
 <div id="spd"><span id="spdN">0</span><small>km/h</small></div>
 <div id="mpY"><div id="mpF"></div></div>
 <div id="bl">
   <div id="cst" aria-hidden="true"><svg viewBox="-20 -27 40 54"><path class="ar" d="M0 24 L0 -23 M-4 -18 L0 -24 L4 -18"/><g id="cstC"><g id="cstF0" transform="translate(-8 -9)"><rect id="cstW0" x="-1.6" y="-3" width="3.2" height="6" rx="1"/></g><g id="cstF1" transform="translate(8 -9)"><rect id="cstW1" x="-1.6" y="-3" width="3.2" height="6" rx="1"/></g><rect id="cstW2" x="-9.6" y="6" width="3.2" height="6" rx="1"/><rect id="cstW3" x="6.4" y="6" width="3.2" height="6" rx="1"/><rect class="bd" x="-6.5" y="-14" width="13" height="28" rx="4"/><rect class="ws" x="-5" y="-7.5" width="10" height="4" rx="1.2"/></g></svg><div id="cstT"></div><div id="cstK"></div></div>
   <div id="clk">--:--</div>
+  <div id="mp" class="url">
+    <div id="mpH"><div id="mpE"><i></i><i></i><i></i></div><div id="mpT">ยังไม่ได้เลือกเพลง</div>
+      <button id="mpP" title="เพลงก่อนหน้า"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg></button>
+      <button id="mpS" title="เล่น / หยุด"><svg viewBox="0 0 24 24"><path id="mpSi" d="M8 5v14l11-7z"/></svg></button>
+      <button id="mpN" title="เพลงถัดไป"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
+    <div id="mpB"><div id="mpBf"></div></div>
+    <div id="mpX"><div id="mpS2">วางลิงก์ YouTube ในช่องด้านล่าง</div>
+      <div id="mpR"><span id="mpTm"><span id="mpC">0:00</span> / <span id="mpD">0:00</span></span><span class="sp"></span>
+        <button id="mpRs" title="เริ่มเล่นใหม่ตั้งแต่ต้น"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+        <button id="mpLp" title="วนซ้ำ: ปิด"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zM17 17H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg><i id="mpL1">1</i></button>
+        <svg viewBox="0 0 24 24" style="opacity:.7"><path d="M4 9v6h4l5 4V5L8 9zM16 8.5a4.5 4.5 0 0 1 0 7z"/></svg><input id="mpV" type="range" min="0" max="100" value="60" title="ความดังเพลง">
+        <button id="mpL" title="ใส่ลิงก์"><svg viewBox="0 0 24 24"><path d="M10.6 13.4a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1.2 1.2 1.4 1.4 1.2-1.2a2 2 0 0 1 2.8 2.8l-3 3a2 2 0 0 1-2.8 0zM13.4 10.6a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1.2-1.2-1.4-1.4-1.2 1.2a2 2 0 0 1-2.8-2.8l3-3a2 2 0 0 1 2.8 0z"/></svg></button></div>
+      <input id="mpU" type="text" placeholder="ลิงก์ playlist หรือวิดีโอจาก YouTube" spellcheck="false"></div>
+  </div>
   <div id="look" aria-live="polite"><svg viewBox="-12 -12 24 24"><rect x="-3" y="-5" width="6" height="10" rx="1.6"/><path id="lookV" d="M0 0 L-5 -11 A12 12 0 0 1 5 -11 Z"/></svg><span id="lookT"></span></div>
   <div id="keys">W A S D ขับ · Shift เร่ง · Space เบรก · P ขับอัตโนมัติ · C โหมดภาพยนตร์ (ขณะขับอัตโนมัติ) · - / + ความเร็วขับอัตโนมัติ (กดค้าง ทีละ 5) · คลิกจอเพื่อจับเมาส์มองรอบ (Esc ปล่อย) · L ไฟหน้า · V มุมกล้องหลังรถ · F กล้องบิน (Q/E ลงขึ้น) · M เสียง · G หรือปุ่มมุมขวาบน เต็มจอ · H ซ่อน/แสดงข้อความ · ] พิมพ์คำสั่ง (teleport)</div>
 </div>

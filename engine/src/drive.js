@@ -179,11 +179,12 @@ function drive(dt) {
   // never more turning than presses the car sideways at 11 m/s2. (A first try was much gentler - 0.4 s to full lock, 8 m/s2 - and went too far
   // the other way: short taps, which is how keys are steered with, did next to nothing.) At town speeds the car turns as quickly as before; at
   // 70 km/h about half as quickly, at 110 two fifths. The self-driving steers by its own rule, unchanged.
-  // (And the faster, the less: full lock asks no more sideways pull than 11 m/s2 at town speeds, falling to 4 m/s2 by 110 km/h - at 100 km/h a
-  // bend of some 190 m, where it was 70 m and the car was off the road at a touch - and the wheel comes over more slowly too, from a sixth of a
-  // second to full lock in town to near half a second on the open road: a quick tap is a small correction. steerA: that pull, by speed.
+  // (And the faster, the less: full lock asks no more sideways pull than 11 m/s2 at town speeds, falling to 6.5 m/s2 by 120 km/h - at 100 km/h a
+  // bend of some 105 m, where it was 70 m and the car was off the road at a touch - and the wheel comes over a little more slowly too, from a sixth
+  // of a second to full lock in town to a quarter on the open road. steerA: that pull, by speed. (A first try fell to 4 m/s2 and near half a
+  // second - 190 m at 100 km/h: too stiff, the car hard to turn into the road's own bends.)
   // Nudged with the keys while the self-driving drives, the same limit: it turned the car twice as hard again, 25 m/s2 at 100 km/h.)
-  const steerA = (v) => 11 - 7 * sm(8, 30, abs(v)), steerY = (v) => clamp(v / 5, -1, 1) * min(1.7, steerA(v) / max(abs(v), 1));
+  const steerA = (v) => 11 - 4.5 * sm(12, 34, abs(v)), steerY = (v) => clamp(v / 5, -1, 1) * min(1.7, steerA(v) / max(abs(v), 1));
   if (auto.on) { car.sm = 0; const dy = st * dt * steerY(car.v); if (DRIFT && car.hd !== undefined && abs(car.v) > 4) car.hd += dy; else car.yaw += dy; }      // (slow, there is no slide - car.hd is the nose's way, below - so the wheel turns the nose; turning car.hd there was undone, and the car could not steer)
   else {
     // (On keys, drifting: a key is all the wheel at once, held or not - so how long it has been held stands for how far the wheel is turned.
@@ -193,7 +194,7 @@ function drive(dt) {
     const KEYS = typeof PAD === 'undefined' || !PAD.on, rawS = st;
     if (KEYS && rawS !== 0 && rawS * (car.keyS || 0) > 0) car.keyT = (car.keyT || 0) + dt; else car.keyT = max(0, (car.keyT || 0) - dt * (rawS === 0 ? 2.5 : 8));
     if (rawS !== 0) car.keyS = Math.sign(rawS);
-    const cur = car.sm || 0, k = (st === 0 || st * cur < 0 ? 9 : 6) * (1 - 0.6 * sm(8, 30, abs(car.v))) * dt; car.sm = cur + clamp(st - cur, -k, k); st = car.sm;
+    const cur = car.sm || 0, k = (st === 0 || st * cur < 0 ? 9 : 6) * (1 - 0.35 * sm(12, 34, abs(car.v))) * dt; car.sm = cur + clamp(st - cur, -k, k); st = car.sm;
     // (a help that turned the car's way back along the road when the keys were let go was tried, and taken out: off the road, steering back
     // toward it, it turned the car away again as soon as the key was up - the car would not come back onto the road)
     // (drifting by hand, the wheel steers the car's path as the self-driving's does - the slide is laid over it below; car.turn: how fast the
@@ -334,7 +335,14 @@ function drive(dt) {
   else if (car.gut > 0.5 && floor(nz / 2) !== floor(car.z / 2) && typeof padRumble === 'function') padRumble(0.15, 0.5 * min(1, abs(car.v) / 12), 45);
   car.jolt = (car.jolt || 0) * exp(-dt * 7);
   let blocked = gy - car.y > 1.1 || (!onBr && gw[0] > 0);
-  if (inTun(nz) && abs(nx - roadX(nz)) > 3.55 && abs(nx - roadX(nz)) > abs(car.x - roadX(car.z)) && abs(car.x - roadX(car.z)) <= 4.75) blocked = true;      // the tunnel's walkways and walls
+  // The tunnel's walkways and walls (3.55 m out): the car slides along them, as along an underpass's walls below - held where it is across the
+  // road, going on along it, slowed by the scrape (more the more squarely it meets them) and turned along them. (It was stopped dead and
+  // bounced back at every step outward: pressed against the wall, the self-driving's slide still carrying it a hair outward, it stood there at
+  // 0 km/h and could not be driven on.)
+  if (inTun(nz)) { const d0 = abs(car.x - roadX(car.z)), d1 = abs(nx - roadX(nz));
+    if (d1 > 3.55 && d1 > d0 && d0 <= 4.75) { const wq = (q) => q - Math.round(q / TAU) * TAU, rh = Math.atan2(roadSl(nz), 1), fw = cos(car.hd - rh) >= 0 ? rh : rh + PI, rel = wq(car.yaw - fw);
+      nx = roadX(nz) + (Math.sign(nx - roadX(nz)) || 1) * max(3.55, d0); car.v *= 1 - min(1, dt * (1.2 + 4 * abs(sin(rel))));
+      const g = min(1, dt * 3); car.yaw += wq(fw - car.yaw) * g * 0.5; car.hd += wq(fw - car.hd) * g; if (car.slip !== undefined) car.slip *= 1 - g; } }
   { const dp = udip(nz); if (dp > 0.2) { const pd = (px, pz) => { const s = roadSl(pz); return abs(px - roadX(pz)) / Math.sqrt(1 + s * s); }, d0 = pd(car.x, car.z), d1 = pd(nx, nz), dz0 = abs(car.z - UD.zc), dz1 = abs(nz - UD.zc);      // (square to the road)      // an underpass:
     // Down in the cutting, its walls (the kerb at their foot 3.75 m out). The car slides along them as along the parapet, and its corners are
     // kept out of them: turned toward a wall, its nose reaches further out than its side - stopped dead by its middle at 2.85 m, it stuck there

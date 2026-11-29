@@ -113,7 +113,10 @@ let gameVol = 1, fxVol = 1, mute = false; try { const f = localStorage.getItem('
 try { const v = localStorage.getItem('endless.vol'); if (v !== null && v !== '') gameVol = clamp(Number(v), 0, 1); mute = localStorage.getItem('endless.mute') === '1'; } catch (e) {}
 const setVol = () => { if (SND) { SND.master.gain.setTargetAtTime(mute ? 0 : 0.9 * gameVol, AC.currentTime, 0.05); SND.fx.gain.setTargetAtTime(fxVol, AC.currentTime, 0.05); } try { localStorage.setItem('endless.fx', String(fxVol)); localStorage.setItem('endless.vol', String(gameVol)); localStorage.setItem('endless.mute', mute ? '1' : ''); } catch (e) {} if ($('cfg').open) cfgRead(); };
 const SPK = 'M4 9v6h4l5 4V5L8 9z', SPK_ON = 'M15.5 8.5a5 5 0 0 1 0 7l-1.2-1.2a3.3 3.3 0 0 0 0-4.6zM18 6a8.5 8.5 0 0 1 0 12l-1.2-1.2a6.8 6.8 0 0 0 0-9.6z', SPK_X = 'M16.2 9.3l1.9 1.9 1.9-1.9 1.2 1.2-1.9 1.9 1.9 1.9-1.2 1.2-1.9-1.9-1.9 1.9-1.2-1.2 1.9-1.9-1.9-1.9z';      // the speaker, with its waves or crossed out
-const cfgRead = () => { for (const b of $('skQ').children) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === QUAL));
+// the instruments (gauge.js) shown or not - the settings panel; remembered
+let GAUGE_ON = true; try { GAUGE_ON = localStorage.getItem('endless.gauge') !== '0'; } catch (e) {}
+const cfgRead = () => { if ($('cfGa')) for (const b of $('cfGa').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === GAUGE_ON));
+  for (const b of $('skQ').children) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === QUAL));
   if ($('cfSp')) for (const b of $('cfSp').children) b.setAttribute('aria-pressed', (b.dataset.v === '1') === resume);
   for (const b of $('cfCap').children) b.setAttribute('aria-pressed', Number(b.dataset.v) === fpsCap); for (const b of $('cfVw').children) b.setAttribute('aria-pressed', Number(b.dataset.v) === viewK);
   $('cfVo').value = Math.round(gameVol * 100); $('cfVv').textContent = mute ? 'ปิดอยู่' : Math.round(gameVol * 100) + '%'; $('cfMu').setAttribute('aria-pressed', mute); $('cfMuP').setAttribute('d', mute ? SPK + SPK_X : SPK + SPK_ON); $('cfMu').title = (mute ? 'เปิดเสียง' : 'ปิดเสียง') + ' (M)'; $('cfMu').setAttribute('aria-label', mute ? 'เปิดเสียง' : 'ปิดเสียง');
@@ -130,6 +133,7 @@ const cfgRead = () => { for (const b of $('skQ').children) b.setAttribute('aria-
   $('cfVw').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; viewK = Number(b.dataset.v); try { localStorage.setItem('endless.view', viewK < 1 ? String(viewK) : ''); } catch (err) {} cfgRead(); });
   if ($('cfSp')) $('cfSp').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; resume = b.dataset.v === '1'; try { localStorage.setItem('endless.resume', resume ? '' : '0'); } catch (err) {} cfgRead(); });
   $('cfCap').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; fpsCap = Number(b.dataset.v); try { localStorage.setItem('endless.cap', fpsCap ? String(fpsCap) : ''); } catch (err) {} rBest = 0; rKnown = 0; rPrev = 0; rLid = 1; cfgRead(); });      // (what the best rate is has to be found again)
+  if ($('cfGa')) $('cfGa').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; GAUGE_ON = b.dataset.v === '1'; try { localStorage.setItem('endless.gauge', GAUGE_ON ? '' : '0'); } catch (err) {} cfgRead(); });
   if ($('cfRv')) $('cfRv').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; RIVAL = b.dataset.v === '1'; try { localStorage.setItem('endless.rival', RIVAL ? '1' : ''); } catch (err) {} cfgRead(); });
   $('cfVo').addEventListener('input', () => { gameVol = $('cfVo').value / 100; if (gameVol > 0) mute = false; initSound(); setVol(); cfgRead(); });
   $('cfMu').addEventListener('click', () => { mute = !mute; initSound(); setVol(); cfgRead(); });
