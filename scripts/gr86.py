@@ -41,6 +41,9 @@ tc = V[I].mean(1); bt = K[I[:, 0]] == 16; emb = bt & ((np.abs(tc[:, 0]) < 0.2) |
 bv = np.zeros(len(V), bool); bv[np.unique(I[K[I[:, 0]] == 16])] = True
 for sz in (-1, 1):
     sel = bv & (np.sign(V[:, 2]) == sz); print('badge kept at', V[sel].min(0).round(3), V[sel].max(0).round(3)); unmirror(V, N, sel)
+# (the red piece low in the middle of the rear bumper is a reflector, not a lamp: it is not lit with the tail lamps. Without the map of what
+# glows - no second layer - the shader lights nothing red at the back.)
+refl = (K == 12) & (V[:, 2] < -1.9) & (V[:, 1] < 0.4); print('rear reflector verts', int(refl.sum()), V[refl].min(0).round(3), V[refl].max(0).round(3)); LN[refl] = 255
 # (the black plastics are pure black in the model, which here gave nothing back but the sky's shine: a little above black)
 C[K == 1] = np.maximum(C[K == 1], 0.03)
 HUB = hubs(V, WH)

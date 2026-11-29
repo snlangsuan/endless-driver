@@ -51,7 +51,13 @@ fn fogged(c: vec3f, wp: vec3f) -> vec3f {
   // (The haze was made for a world that ended at 380 m. Beyond 300 m it thickens only a twentieth as fast - a clear day lets you see for kilometres,
   // over the far land (terrain.wgsl) to its edge, fog.y - unless it is a real mist or rain, which close in at their own full thickness.)
   let fx = g.fog.x; let de = min(d, 300.) + max(d - 300., 0.) * mix(.05, 1., ss(.004, .012, fx));
-  return mix(c1, hc, max(1. - exp(-de * fx), ss(g.fog.y * .8, g.fog.y, d)));
+  // (The haze's colour is the horizon's - but no brighter than the light there is to show it: about the ambient light's own brightness, and
+  // the sun's a quarter. By day and by night that changes nothing. At dusk and before dawn, the sun down and the sky still glowing, the
+  // horizon is several times brighter than anything on the ground, and the thin haze of a clear evening, lit that bright against land gone
+  // dark, read as fog. Toward the far land's edge it comes back to the horizon's own colour, which the land must fade into.)
+  let cap = dot(g.amb.rgb, vec3f(.433)) + dot(g.sunCol.rgb, vec3f(.083)); let hk = min(1., cap / max(dot(hc, vec3f(.333)), 1e-4));
+  let hf = hc * mix(hk, 1., ss(300., g.fog.y * .8, d));
+  return mix(c1, hf, max(1. - exp(-de * fx), ss(g.fog.y * .8, g.fog.y, d)));
 }
 // One flower head of kind ft (0 sunflower, 1 hydrangea, 2 tulip, 3 lily, else a plain eight-petalled one), drawn in a square: q from -1 to 1
 // both ways, yv from 0 at its foot to 1 at its top; sd its own seed; col its colour. Returns the colour, and 0 in w where there is no flower.
@@ -1242,9 +1248,20 @@ fn pcLamps(wp: vec3f) -> PcLamp {
   o.c1 = vec3f(1., .72, .36) * k * 6.4 / (1. + db * db * .03) * ss(28., 6., db); o.d1 = lb / db;
   return o;
 }
+// A reflector on a car: how much of the other cars' head lamps (pu.ls: those that are lit) it gives back to the eye. It must lie in a lamp's beam and face it,
+// and it sends the light back the way it came - so it is bright seen from the car whose lamps are on it, or from near the line between them,
+// and dark from anywhere else. (Wider than a real one's few degrees: the camera that follows a car rides above and behind its lamps.)
+fn pcRetro(wp: vec3f, n: vec3f) -> f32 {
+  var o = 0.; let te = normalize(g.cam.xyz - wp);
+  for (var j = 0; j < 2; j++) { let s = pu.ls[j]; if (s.w > 50.) { continue; }
+    let v = pu.hi.xyz + s.xyz - wp; let d = max(length(v), .01); let l = v / d; let dir = vec3f(sin(s.w), 0., cos(s.w));
+    o += ss(.80, .97, dot(-l, dir)) * ss(0., .4, dot(n, l)) * ss(.93, .998, dot(te, l)) / (1. + d * d * .003); }
+  return o * 1.6;
+}
 @fragment fn fsPc(i: PcO) -> @location(0) vec4f {
   let V = normalize(g.cam.xyz - i.wp); var n0 = normalize(i.n); if (dot(n0, V) < 0.) { n0 = -n0; }
-  let k = i.k; let L = g.sun.xyz; let lights = g.misc.x;
+  // (lights: the player's switch - or this car's own, where it has one: pu.fl.w, vertex.wgsl)
+  let k = i.k; let L = g.sun.xyz; let lights = select(g.misc.x, clamp(pu.fl.w - 1., 0., 1.) * 1.6, pu.fl.w > .5);
   var alb = pow(i.c.rgb, vec3f(2.2)); var spec = .25; var refl = .05; var sh = 24.; var em = vec3f(0.);
   // (the derivatives taken first, by the whole of each block of pixels as they must be; with them given, the textures are read only by the parts
   // that have them - most of the car, its paint, has none)
@@ -1310,7 +1327,9 @@ fn pcLamps(wp: vec3f) -> PcLamp {
   // (13 and 14: the same clear and red lenses, never lit - at the MX-5's back the reversing lamps and the reflectors low on the bumper's
   // corners, which lit with the head and tail lamps shone white and red under the bumper as no car's do: mx5.py)
   else if (k == 5u || k == 13u) { alb = vec3f(.10, .105, .11); spec = 2.; refl = .85; sh = 250.; em = vec3f(1., .94, .82) * lights * 2.6 * f32(k == 5u); }
-  else if (k == 6u || k == 14u) { alb = vec3f(.30, .01, .01); spec = 1.5; refl = .5; sh = 160.; em = vec3f(1., .04, .02) * (lights * 1.2 + pu.wh.z * 4.) * f32(k == 6u); }
+  else if (k == 6u || k == 14u) { alb = vec3f(.30, .01, .01); spec = 1.5; refl = .5; sh = 160.; em = vec3f(1., .04, .02) * (lights * 1.2 + pu.wh.z * 4.) * f32(k == 6u);
+    // (14, a reflector: red in another car's head lamps - pcRetro)
+    if (k == 14u) { em = vec3f(1., .05, .03) * pcRetro(i.wp, n0) * 3.5; } }
   else if (k == 7u) { alb = vec3f(.45, .18, .02); spec = 1.5; refl = .5; sh = 160.; }
   else if (k == 8u) { spec = .08; refl = .02; }
   // (15: a number plate - its white and lettering from its own layer - a little gloss, as its film has; the one at the back lit at night by its lamp)
@@ -1324,7 +1343,10 @@ fn pcLamps(wp: vec3f) -> PcLamp {
   // from the round part round the side lamps and back, a U on its side (i.c.a 1: marked in mx5.py): a red light guide, lit with the tail
   // lamp - the model has it pale, so its pale is made red here.)
   else if (k == 17u) { spec = 2.; refl = .45; sh = 250.;
-    let e = alb; let mx = max(max(e.r, e.g), max(e.b, 1e-3)); let front = step(0., i.lp.z);
+    // (and all of the round part is seen through the car's red lens, which is left out: its bright metal - the rim round it, the spokes
+    // between the ring's segments - is red too, not silver, by day and lit; out to 1.1 of the red's radius, short of the clear side lamps)
+    let front = step(0., i.lp.z); let lens = (1. - ss(1.1, 1.18, i.c.a * 1.275)) * (1. - front); alb = mix(alb, alb * vec3f(1., .06, .05), lens);
+    let e = alb; let mx = max(max(e.r, e.g), max(e.b, 1e-3));
     let white = ss(.55, .85, min(e.r, min(e.g, e.b)) / mx) * ss(.12, .45, mx); let red = ss(.8, .93, 1. - e.g / max(e.r, 1e-3)) * ss(.05, .2, e.r);
     let rr = i.c.a * 1.275; let mid = 1. - ss(.59, .65, rr);
     let gd = ss(.955, .995, i.c.a) * white * (1. - front); alb = mix(alb, vec3f(.42, .012, .01), gd); refl = mix(refl, .12, gd); spec = mix(spec, .8, gd);
@@ -1344,6 +1366,9 @@ fn pcLamps(wp: vec3f) -> PcLamp {
     let er = max(e.r, 1e-3); let red = ss(.55, .8, 1. - e.g / er); let white = ss(.55, .85, min(e.g, e.b) / er);
     let front = step(0., i.lp.z);
     em = e * red * (1. - front) * (lights * 1.2 + pu.wh.z * 4.) + e * white * front * (lights * 2.6 + .15);
+    // (a red part at the back with no map of what glows is a reflector - the GR86's, low in the middle of its bumper: gr86.py. Red in
+    // another car's head lamps - pcRetro)
+    if (i.tl.y == 255u && front < .5) { em = vec3f(1., .05, .03) * ss(.8, .93, 1. - alb.g / max(alb.r, 1e-3)) * pcRetro(i.wp, n0) * 3.5; }
   }
   var c = alb * (E * ndl + sky(n));
   let fr = mix(refl * .12, refl, pow(1. - ndv, 5.));

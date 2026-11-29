@@ -5,9 +5,15 @@
 // it comes whatever the mode. Its model: assets/ae86.bin (scripts/ae86.py), fetched when a pass is near.
 // It runs along the road itself, as the rival does - a place along it (zr), metres across from its middle (L, + toward +x), a speed - so it
 // cannot leave the road; and it gives way to every other car: it comes alongside only with a car's width and more between them, and behind
-// one with no room to pass it holds back. At the foot of the pass: ahead of the player, it goes on and away up the road until it is out of
-// sight, and is gone; behind, it drops back, and once out of sight is gone too - turn round and go back for it, and it is not there.
-const E86 = { C: null, s: null, zr: 0, L: 0, Lv: 0, st: 'idle', done: null, seg: 0, loading: false, side: 0 };
+// one with no room to pass it holds back. It drives flat out and waits for nobody: once by, it goes on and away down the road until it is out
+// of sight (330 m), and is gone; left behind at the foot of the pass, once out of sight it is gone too - turn round and go back for it, and it
+// is not there.
+// Its head lamps fold down into its nose: at night they are up and lit (E86.lamp, 0 down .. 1 up and lit: pu.fl.w, vertex.wgsl) - except
+// that now and then, three times in ten at night, it comes running dark (E86.dark): lamps down, nothing to be seen of it in the dark but its
+// shape. Lit or dark, the car ahead - the player's, driving itself - makes way for it: over into one lane and easing off until it is by
+// (e86Keep, e86Cap).
+const E86 = { C: null, s: null, zr: 0, L: 0, Lv: 0, st: 'idle', done: null, seg: 0, loading: false, side: 0, dark: false, lamp: 0 };
+const e86Night = () => typeof AT !== 'undefined' && AT.night > 0.5;
 function e86Model() {
   if (E86.C) return true;
   if (!ASSET.ae86) { if (!E86.loading) { E86.loading = true; fetch('assets/ae86.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { ASSET.ae86 = b; }).catch((e) => { console.warn('ae86', e); }); } return false; }
@@ -52,13 +58,15 @@ function e86Step(dt) {
   if (!E86.s) {
     if (!P || P.s === E86.done) return; e86Model();
     // (it appears a little before the top, the player going north and moving: 60 m back down the road, coming on quicker than the player)
-    if (dz > 0 && P.q > PASS_Q - 0.1 && P.q < PASS_Q - 0.01 && vp > 6 && !fly.on && E86.C) { const nn = rvNN(car.z); E86.zr = car.z - 60 / nn; E86.L = -1.7; E86.Lv = 0; E86.side = 0; E86.seg = P.s; E86.done = P.s; E86.st = 'race';
+    if (dz > 0 && P.q > PASS_Q - 0.1 && P.q < PASS_Q - 0.01 && vp > 6 && !fly.on && E86.C) { const nn = rvNN(car.z); E86.zr = car.z - 60 / nn; E86.L = -1.7; E86.Lv = 0; E86.side = 0; E86.seg = P.s; E86.done = P.s; E86.st = 'race'; E86.dark = e86Night() && Math.random() < 0.3; E86.lamp = e86Night() && !E86.dark ? 1 : 0;
       const q = rp(E86.zr, E86.L), hd = atan2(roadSl(E86.zr), 1); E86.s = { x: q[0], z: q[1], y: surf(q[0], q[1]), yaw: hd, hd, v: max(vp + 5, 14), slip: 0, gut: 0, brk: 0 }; }
     return; }
   const S = E86.s, nn = rvNN(E86.zr), g = rvAlong(car.z, E86.zr, 1), Lr = E86.L, zEnd = (E86.seg + 0.97) * SEG, CP = CARS.ae86;
+  // (its lamps: up and lit at night unless it runs dark - coming up, or going down as the day breaks, over half a second)
+  E86.lamp = clamp(E86.lamp + clamp((e86Night() && !E86.dark ? 1 : 0) - E86.lamp, -dt / 0.5, dt / 0.5), 0, 1); if (E86.C) E86.C.U[35] = 1 + E86.lamp;
   if (E86.st === 'race' && (E86.zr > zEnd || car.z > zEnd)) E86.st = g > 0 ? 'away' : 'fade';
   // gone: away ahead and out of sight; dropped back out of sight (or the player turned round to look for it); or lost
-  if ((E86.st === 'away' && g > 330) || (E86.st === 'fade' && (g < -110 || (dz < 0 && g < -45))) || abs(g) > 450) { E86.s = null; E86.st = 'idle'; return; }
+  if (g > 330 || (E86.st === 'fade' && (g < -110 || (dz < 0 && g < -45))) || abs(g) > 450) { E86.s = null; E86.st = 'idle'; return; }
   // its speed: what the bends allow its line (as the rival's is reckoned), and what its turn asks
   // The gutter: through a hairpin it drops its inside wheels into the concrete channel at the road's edge and is held round by it - a tighter
   // line than the asphalt gives, and a sixth more speed (as drive.js has it for a car that can: CARS.gutter). hair: in or coming to a hairpin,
@@ -67,7 +75,13 @@ function e86Step(dt) {
   const kN = kq(0), kF = kq(10 + S.v * 0.5), kH = abs(kN) > abs(kF) ? kN : kF, hair = hpW(E86.zr) > 0.05 && abs(kH) > 0.035 ? Math.sign(kH) : 0;
   S.gut = sm(3.0, 3.3, abs(E86.L)) * (hpW(E86.zr) > 0.05 ? 1 : 0);
   let vB; { const id0 = RIV.id; RIV.id = 'ae86'; vB = rvBendV(E86.zr, 1, TRI.push > 0 ? 1.28 : 1.18) * (1 + 0.16 * S.gut); RIV.id = id0; }
-  let want = E86.st === 'away' ? min(vB, CP.top / 3.6) : E86.st === 'fade' ? min(vB, max(4, vp * 0.55)) : min(vB, CP.top / 3.6, vp + (g < 0 ? (TRI.push > 0 ? 12 : 9) : g > 40 ? 0 : TRI.push > 0 ? 6 : 3));
+  E86.vB = vB;      // (its own pace here: what the player's self-driving eases off against while it comes by - e86Cap)
+  // (Flat out, always: as fast as the bends allow its line and no slower for anyone - not for the player behind it, nor one that has stopped.
+  // It used to pace itself by the player: 9 m/s quicker coming up, 3 going by, and from 40 m ahead no quicker at all - so it sat there, 40 m
+  // up the road, at the player's own speed, and stopped when the player stopped; and at the foot of the pass, behind, it slowed to a crawl
+  // to be lost. Now it is by and gone - out of sight ahead, or left behind - and that is the end of it. Only a car in its way with no room
+  // to get by still holds it back, below.)
+  let want = min(vB, CP.top / 3.6);
   // the other cars - the player's, the rival's: by on the side with room, a car's width and more off; no room, it holds back behind
   // Its line: a racing driver's - out wide coming to a bend, in to the apex, out wide again (as the rival's, rival.js), kept a metre and more
   // in from the edge; and only at the apex of a hairpin itself, where the road turns hardest, the inside wheels down into the gutter and out
@@ -79,10 +93,14 @@ function e86Step(dt) {
   O[0].ld = rvLead(E86, g);      // (who leads, the white car or the player: rival.js rvLead; against the rival, whichever nose is ahead)
   if (RIV.s) O.push({ g: rvAlong(RIV.zr, E86.zr, 1), L: RIV.L, v: RIV.s.v, sl: RIV.s.slip || 0, x: RIV.s.x, z: RIV.s.z, yaw: RIV.s.yaw });
   let near = false, urg = false;
-  for (const o of O) { if (o.g < -18 || o.g > 14) continue; near = true; const need = rvGap(o.sl, S.slip) + 0.2, d = Lr - o.L;
+  // (To get by it asks for the bodies 0.4 m apart, and takes the road to its edge - its outer wheels on the last of the asphalt; and with
+  // no room on the side it had chosen it tries the other until it is nearly up to the car. It asked for 0.7 m and kept half a metre in from
+  // the edge: behind a car in the middle of the road - where a player drives - there was never room on either side, and it sat behind
+  // it all the way down, and at the foot dropped away.)
+  for (const o of O) { if (o.g < -18 || o.g > 14) continue; near = true; const need = rvGap(o.sl, S.slip) - 0.1, d = Lr - o.L;
     let side = E86.side || (abs(d) > 0.8 ? Math.sign(d) : o.L >= 0 ? -1 : 1), lt = o.L + side * need;
-    const room = (l) => abs(l) <= (hair && l * hair > 0 ? EIN : EDGE);
-    if (!room(lt) && o.g < -6) { side = -side; lt = o.L + side * need; }
+    const room = (l) => abs(l) <= (hair && l * hair > 0 ? EIN : EDGE + 0.2);
+    if (!room(lt) && o.g < -4.6 && room(o.L - side * need)) { side = -side; lt = o.L + side * need; }
     // (no room beside it: behind or level, it drops back behind; already ahead of it - by, after a push - it keeps its line and goes on)
     const ld = o.ld || (o.g > 0 ? 1 : -1);      // (+1: the white car leads)
     // (leading - its body in front, by however little: rvLead, rival.js - it keeps its line and its pace: the one behind gives way to it)
@@ -92,11 +110,18 @@ function e86Step(dt) {
     E86.side = side; Lt = lt; if (abs(d) < need - 0.1 && o.g > -10) urg = true;
     const sep = rvSep(o.x, o.z, o.yaw, S.x, S.z, S.yaw); if (sep < 0.5) { if (ld < 0) want = min(want, o.v - 2 * (0.5 - sep) - 0.5); else want = max(want, min(o.v + 1.5, vB)); } }
   if (!near) E86.side = 0;
+  // (A car standing, or nearly, in its way: it does not stop behind it and stay there. Held to that car's speed it came to rest too, and at
+  // rest it could not pull out - it moves across the road only as it moves along it. So it keeps a walking pace, 2.5 m/s, and steers
+  // round: the last word below still stops any step that would touch.)
+  const stuck = O.some((o) => o.g > -18 && o.g < 14 && o.v < 2); if (stuck) want = max(want, min(2.5, vB));
   // (three abreast: its slot, level with the player or a little ahead or behind by turns - the last word below still keeps it off the others)
-  if (triOn()) { Lt = TRI.slot.e; want = min(vB, CP.top / 3.6, max(0, vp + clamp(0.8 * (TRI.gE - g), -5, 4))); urg = false; E86.side = Math.sign(TRI.slot.e - TRI.slot.p) || 1; }
+  // (Changed: its slot across the road only. It does not hold level with the player there, a little ahead and a little behind by turns, for
+  // the 9 to 14 s the three ran abreast - that was it waiting for the player's car, which it has no need to: the slot is its way through,
+  // and it takes it flat out and is gone.)
+  if (triOn()) { Lt = TRI.slot.e; urg = false; E86.side = Math.sign(TRI.slot.e - TRI.slot.p) || 1; }
   Lt = clamp(Lt, -EIN, EIN);
   const hd0 = S.hd || hA(E86.zr);
-  { const w = urg ? 3.6 : 2.6; E86.Lv += ((Lt - Lr) * w * w - 2 * w * E86.Lv) * dt; const lm = min(urg ? 4 : 3, (urg ? 0.4 : 0.25) * S.v); E86.Lv = clamp(E86.Lv, -lm, lm); E86.L = clamp(Lr + E86.Lv * dt, -EIN, EIN); }
+  { const w = urg ? 3.6 : 2.6; E86.Lv += ((Lt - Lr) * w * w - 2 * w * E86.Lv) * dt; const lm = max(min(urg ? 4 : 3, (urg ? 0.4 : 0.25) * S.v), stuck ? 0.9 : 0); E86.Lv = clamp(E86.Lv, -lm, lm); E86.L = clamp(Lr + E86.Lv * dt, -EIN, EIN); }
   { const acc = min(CP.acc, CP.pw / max(S.v, 1)), dv = want - S.v; S.v = max(0, S.v + clamp(dv, -8 * dt, acc * dt)); S.brk = dv < -1 ? 1 : 0; }
   // (and the last word: it never moves into another car - a step that would leave the bodies touching is not taken, the one behind held back)
   { const z1 = E86.zr + S.v * dt / nn, q1 = rp(z1, E86.L), y1 = hA(z1) + S.slip; let ok = true;
@@ -123,5 +148,20 @@ function e86Step(dt) {
 function e86Cap() {
   const S = E86.s; if (!S || E86.st !== 'race' || !auto.on || triOn()) return 99;
   const g = rvAlong(car.z, E86.zr, 1), dl = abs(E86.L - rdist(car.x, car.z)), need = rvGap(car.slip || 0, S.slip);
+  // (The white car coming up behind or alongside - within 30 m back, until it is a length and more by: the player's car eases off, to four
+  // fifths of what the white car could do there on its own, and not under 9 m/s - a pace taken from the road, not from the white car's speed
+  // at the moment, which is held to the player's while it has no room: each eased off against the other, they would wind down together.
+  // Before, only the white car gave way: behind a self-driving car that swept the whole road through the bends, sliding, it found no room,
+  // and followed 8 to 15 m back at the player's own speed for half a minute and more - it looked to be waiting.)
+  if (g > -30 && g < 6) return max(9, 0.8 * (E86.vB || 99));
   return rvLead(E86, g) > 0 && g > -0.5 && g < 14 && dl < need + (g < 5 ? 1.2 : -0.3) ? S.v + (g < 7 ? clamp(0.6 * (g - 9), -6, -1) : (g - 6) * 0.4) : 99;
+}
+// e86Keep: the self-driving's line across the road (as drive.js's home, beside rivalKeep) - with the white car coming up behind or
+// alongside, one lane, the one away from it, so that the rest of the road is open for it to go by.
+function e86Keep(home, dirz) {
+  const S = E86.s; if (!S || E86.st !== 'race' || triOn()) { E86.give = 0; return home; }
+  const g = rvAlong(car.z, E86.zr, 1); if (!(g > -30 && g < 6)) { E86.give = 0; return home; }
+  // (the lane on the other side from where the white car is as it comes within reach - chosen once, and kept until it is by)
+  if (!E86.give) E86.give = E86.L >= rdist(car.x, car.z) ? -1 : 1;
+  return E86.give * rvLane() * dirz;
 }

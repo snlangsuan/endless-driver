@@ -2317,8 +2317,13 @@ function growGrass(c) {
 }
 // The far land's grid (worldclient.js FARL): N by N points S apart from (x0, z0), each the ground's height there (ground(), as the chunks are
 // made on), its slope and whether it is under water (a reservoir, the sea; + tag: 2 for the coarse grid) - seven numbers to a point, as a chunk's ground has.
+// (Along the road where the land stands over it - the mountain a tunnel goes through, the sides of a cutting - the far land must sink further
+// than its 9 m where the chunks are, or it lies across the road: sunk 9 m, the slope over a tunnel's mouth came down through the mouth itself,
+// a grey ramp with green sides that closed it, seen from outside and from within. So each point within 70 m of the road's line carries how
+// much further it has to go to lie 14 m under the road there - whole metres, four to the unit, on top of the two marks in the same number.)
 function buildFar(x0, z0, N, S, tag = 0) { const H = new Float32Array(N * N), O = new Float32Array(N * N * 7);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = x0 + i * S, z = z0 + j * S; H[k] = ground(x, z); O[k * 7] = x; O[k * 7 + 2] = z; O[k * 7 + 6] = (gw[0] === 1 ? 1 : 0) + tag; }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = x0 + i * S, z = z0 + j * S; H[k] = ground(x, z); O[k * 7] = x; O[k * 7 + 2] = z; const wet = gw[0] === 1 ? 1 : 0;
+    const deep = abs(x - roadX(z)) < 70 ? clamp(Math.ceil(H[k] - roadYs(z) + 5), 0, 400) : 0; O[k * 7 + 6] = wet + tag + 4 * deep; }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, hx = H[j * N + min(i + 1, N - 1)] - H[j * N + max(i - 1, 0)], hz = H[min(j + 1, N - 1) * N + i] - H[max(j - 1, 0) * N + i];
     const nx = -hx / (2 * S), nz = -hz / (2 * S), l = Math.hypot(nx, 1, nz); O[k * 7 + 1] = H[k]; O[k * 7 + 3] = nx / l; O[k * 7 + 4] = 1 / l; O[k * 7 + 5] = nz / l; }
   return O; }

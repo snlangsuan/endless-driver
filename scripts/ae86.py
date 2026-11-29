@@ -51,5 +51,19 @@ V[:, 2] *= -1; N[:, 2] *= -1                      # (gather turns a model whose 
 sc = 4.2 / (V[:, 2].max() - V[:, 2].min()); V *= sc
 K[K == 20] = 0; K[K == 21] = 1
 HUB = hubs(V, WH)
+# The head lamps: they lie folded down in the nose, each a pod - lid, housing, lamp and lens, modelled whole - and come up when the lights go on.
+# Each pod is part 11 (not a wheel: vsPc turns it up about its hinge, the lid's rear edge - POD below is what that reckons with): every
+# triangle that lies wholly inside the pod's box. A triangle of the body that only touches the box keeps to the body - it gets copies of its
+# corners there, or it would be drawn out like a skin when the pod rises. The lens, window glass in the model, is a head lamp's (class 5).
+POD = dict(x0=0.367, x1=0.626, z0=1.785, z1=2.01, y0=0.43)      # (half the car: the other pod is its mirror; hinge at y 0.693, z 1.785, and 61 degrees up: vertex.wgsl)
+inr = (np.abs(V[:, 0]) > POD['x0']) & (np.abs(V[:, 0]) < POD['x1']) & (V[:, 2] > POD['z0']) & (V[:, 2] < POD['z1']) & (V[:, 1] > POD['y0'])
+al = inr[I].all(1); pod = np.zeros(len(V), bool); pod[np.unique(I[al])] = True
+rows = np.where(pod[I].any(1) & ~al)[0]; add = np.unique(I[rows][pod[I[rows]]]); remap = {int(v): len(V) + n for n, v in enumerate(add)}
+for r in rows:
+    for c in range(3):
+        if pod[I[r, c]]: I[r, c] = remap[int(I[r, c])]
+V = np.r_[V, V[add]]; N = np.r_[N, N[add]]; C = np.r_[C, C[add]]; K = np.r_[K, K[add]]; WH = np.r_[WH, WH[add]]; UV = np.r_[UV, UV[add]]; LC = np.r_[LC, LC[add]]; LN = np.r_[LN, LN[add]]
+pod = np.r_[pod, np.zeros(len(add), bool)]; WH[pod] = 11; K[pod & (K == 2)] = 5
+print('head lamp pods: verts', int(pod.sum()), 'triangles', int(al.sum()), 'body corners copied', len(add))
 print('verts', len(V), 'tris', len(I), 'size', (V.max(0) - V.min(0)).round(3), 'hubs', np.round(HUB, 3).tolist(), 'classes', {int(k): int((K == k).sum()) for k in np.unique(K)}, 'wheels', {int(k): int((WH == k).sum()) for k in np.unique(WH)})
 write(out, glb, R['LAYER'], records(V, N, C, K, WH, LC, LN, UV), I, HUB)
