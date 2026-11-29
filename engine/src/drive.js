@@ -481,7 +481,7 @@ function warpTo(kind) {
 }
 // ---- the command line: ] opens it at the foot of the picture - a prompt, > - and what is typed there is done on Enter. One command so far:
 //   teleport <place>   (or tp)   the car set down at the next place of that kind - warpTo above
-// As it is typed, the names that begin with what has been typed so far are listed over the prompt - the command's, then the places': the
+// As it is typed, the names that begin with what has been typed so far are listed over the prompt - the command's, then the places' (from the second letter of one): the
 // arrows move along the list, Tab takes the one marked into the line, Enter does what the line says (a place not yet typed out in full: the
 // one marked). Esc, or clicking away, shuts it. While it is open the keys are its own: none of them drives the car.
 const CON = (() => {
@@ -503,7 +503,9 @@ const CON = (() => {
       if (i === at) li.scrollIntoView({ block: 'nearest' }); }); };
   const fill = () => { const q = parse();
     if (q.arg === null) items = CMDS.filter(([k]) => k.startsWith(q.cmd)).map(([k, n]) => [k, n, 'cmd']);
-    else if (isTp(q.cmd)) items = placeList().filter(([k, name]) => k.startsWith(q.arg) || name.toLowerCase().startsWith(q.arg)).map(([k, n]) => [k, n, 'place']);
+    // (the places are listed only once two letters of one have been typed: the whole list, the moment teleport was taken, filled the screen)
+    else if (isTp(q.cmd)) { if ([...q.arg].length < 2) { items = []; at = 0; show('พิมพ์ชื่อสถานที่อย่างน้อย 2 ตัวอักษร'); return; }
+      items = placeList().filter(([k, name]) => k.startsWith(q.arg) || name.toLowerCase().startsWith(q.arg)).map(([k, n]) => [k, n, 'place']); }
     else items = [];
     at = min(at, max(items.length - 1, 0)); show(); };
   const take = () => { const it = items[at]; if (!it) return; inp.value = it[2] === 'cmd' ? it[0] + ' ' : 'teleport ' + it[0]; at = 0; fill(); };
