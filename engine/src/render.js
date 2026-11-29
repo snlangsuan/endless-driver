@@ -27,10 +27,11 @@ const SIGNS = ['อาหารตามสั่ง', 'ก๋วยเตี๋
   'อะไหล่ยนต์', 'ร้านหนังสือ', 'เครื่องเขียน', 'ถ่ายรูปด่วน', 'มือถือ ซิม', 'เบเกอรี่', 'ส้มตำ ไก่ย่าง', 'โจ๊ก ต้มเลือดหมู', 'เสื้อผ้าแฟชั่น', 'รองเท้า กระเป๋า', 'หอพัก ห้องว่าง', 'ให้เช่า', 'ขายส่ง ขายปลีก', 'น้ำแข็ง น้ำดื่ม', 'ข้าวแกง', 'ขนมไทย',
   'ผลไม้สด', 'เครื่องใช้ไฟฟ้า', 'เฟอร์นิเจอร์', 'ร้านแว่นตา', 'อู่ซ่อมรถ', 'ล้างอัดฉีด', 'ยางรถยนต์', 'แก๊ส', 'ข้าวสาร', 'ของฝาก', 'นวดแผนไทย', 'โรงรับจำนำ', 'ปุ๋ย ยาเกษตร', 'อาหารสัตว์', 'เปิด 24 ชม.', '1 มาร์ท',
   'ตัวเมือง', 'ตลาดสด', 'วัด', 'โรงเรียน', 'ชายหาด', 'น้ำตก', 'อุทยาน', 'ขับช้าๆ', 'เขตชุมชน', 'ลดความเร็ว', 'ระวังทางโค้ง', 'จุดชมวิว', 'ที่พักริมทาง', 'สะพาน', 'ใช้เกียร์ต่ำ', 'เดินทางปลอดภัย'];
+const TOFU_SIGNS = ['みどり豆腐店', 'とうふ'];
 // The sign texture: the words in the top half (2048 x 1024), and in the bottom half four advertisement pictures, 1024 x 512 each (ADS, below).
 const vSign = (() => {
   const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 2048; const x = cv.getContext('2d'), FONT = '"Sukhumvit Set", Thonburi, "Noto Sans Thai", Sarabun, "Leelawadee UI", Tahoma, sans-serif';
-  x.fillStyle = '#000'; x.fillRect(0, 0, 2048, 2048); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#000'; x.fillRect(0, 0, 2048, 2048); x.fillStyle = '#f00'; x.textAlign = 'center'; x.textBaseline = 'middle';      // (the words in red only: see TOFU_SIGNS)
   const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'grapheme' }) : null;
   SIGNS.forEach((t, i) => {
     x.font = '700 40px ' + FONT; const w = x.measureText(t).width, k = Math.min(1, 236 / w), cx = (i % 4) * 256 + 128, cy = floor(i / 4) * 64 + 34;
@@ -38,6 +39,14 @@ const vSign = (() => {
     const cl = (seg ? [...seg.segment(t)].map((q) => q.segment) : [...t]).filter((q) => q.trim()).slice(0, 8), n = cl.length, fs = Math.min(40, 236 / n * 0.86); x.font = '700 ' + fs + 'px ' + FONT;
     cl.forEach((ch, j) => x.fillText(ch, 1024 + (i % 16) * 64 + 32, floor(i / 16) * 256 + 128 + (j - (n - 1) / 2) * (236 / n)));
   });
+  // A few boards say what no Thai shop does - the tofu shop's (chunks.js tofuOf), in Japanese: written in the blue of the same cells, which the
+  // words (in red) leave free, so that the sheet keeps its plan; a board's seed of 300 and over reads them (scene.wgsl). Mincho, as on the car's doors.
+  { const JF = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; x.globalCompositeOperation = 'lighter'; x.fillStyle = '#00f';
+    TOFU_SIGNS.forEach((t, i) => { x.font = '700 44px ' + JF; const w = x.measureText(t).width, k = Math.min(1, 236 / w), cx = (i % 4) * 256 + 128, cy = floor(i / 4) * 64 + 34;
+      x.save(); x.translate(cx, cy); x.scale(k, 1); x.fillText(t, 0, 0); x.restore();
+      const cl = [...t], n = cl.length, fs = Math.min(46, 236 / n * 0.86); x.font = '700 ' + fs + 'px ' + JF;
+      cl.forEach((ch, j) => x.fillText(ch, 1024 + (i % 16) * 64 + 32, floor(i / 16) * 256 + 128 + (j - (n - 1) / 2) * (236 / n))); });
+    x.globalCompositeOperation = 'source-over'; }
   const tx = device.createTexture({ size: [2048, 2048], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
   Q.copyExternalImageToTexture({ source: cv }, { texture: tx }, [2048, 2048]);
   // Advertisements on the end walls of shophouse rows (chunks.js: a board of seed 200 and over). What they show is set in assets/ads.json -

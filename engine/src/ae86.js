@@ -16,10 +16,29 @@ const E86 = { C: null, s: null, zr: 0, L: 0, Lv: 0, st: 'idle', done: null, seg:
 const e86Night = () => typeof AT !== 'undefined' && AT.night > 0.5;
 // (It comes only before dawn, from four in the morning to six - the hour the passes are empty; at any other hour the pass is the player's.)
 const e86Hour = () => { const h = (typeof tday !== 'undefined' ? tday : 0) * 24; return h >= 4 && h < 6; };
-function e86Model() {
-  if (E86.C) return true;
+function e86Model(fetchOnly) {
+  if (E86.C && !fetchOnly) return true;
   if (!ASSET.ae86) { if (!E86.loading) { E86.loading = true; fetch('assets/ae86.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { ASSET.ae86 = b; }).catch((e) => { console.warn('ae86', e); }); } return false; }
+  if (fetchOnly) return true;
   E86.C = pcBuild(ASSET.ae86, 'ae86'); return !!E86.C;
+}
+// The white car at home: parked on the apron of the tofu shop (chunks.js tofuOf, tofuCar - where it stands; the chunk makes it solid there).
+// A model of its own, beside the one that runs the passes (both may be in sight at once), built when the shop is within 450 m and kept;
+// set down once on its wheels, still, its lamps folded down, and drawn by pcDraw while it is near.
+const TOFU_P = { C: null, on: false, at: null };
+function tofuPark() {
+  TOFU_P.on = false; if (typeof tofuOf !== 'function') return;
+  const s0 = floor(car.z / SEG); let T = null, p = null;
+  for (const s of [s0, s0 - 1, s0 + 1]) { const t = tofuOf(s); if (!t) continue; const q = tofuCar(t); if (hypot(q[0] - car.x, q[2] - car.z) < 450) { T = t; p = q; break; } }
+  if (!T) return;
+  if (!TOFU_P.C) { if (!e86Model(true) || !ASSET.ae86) return; TOFU_P.C = pcBuild(ASSET.ae86, 'ae86'); if (!TOFU_P.C) return; }
+  const C = TOFU_P.C, U = C.U;
+  if (TOFU_P.at !== T) { TOFU_P.at = T;
+    const [x, y, z, yaw] = p, cy = cos(yaw), hx = Math.fround(x), hy = Math.fround(y), hz = Math.fround(z), zf = z + cy * C.base / 2, zb = z - cy * C.base / 2;
+    U[0] = hx; U[1] = hy; U[2] = hz; U[3] = yaw; U[4] = x - hx; U[5] = y - hy; U[6] = z - hz; U[7] = atan2(roadYs(zf) - roadYs(zb), C.base);      // (pitched to the street's slope along it)
+    U[8] = 0; U[9] = 0; U[10] = 0; U[11] = 0; U[15] = 0; U[19] = 0; U[23] = 0; U[27] = 0; U[35] = 1;      // (wheels still and straight, no brake lamps, lamps down and dark)
+    Q.writeBuffer(C.ub, 0, U); }
+  TOFU_P.on = true;
 }
 const e86Pass = (z) => { const s = floor(z / SEG); return zoneOf(s) === 1 && !tunS(s) ? { s, q: z / SEG - s - 0.5 } : null; };
 // --------------------------------------------------------------------------------------------------------- three abreast
@@ -54,6 +73,7 @@ function triStep(dt) {
 }
 const triOn = () => TRI.on;
 function e86Step(dt) {
+  tofuPark();
   if (dt <= 0 || dt > 0.25) return;
   triStep(dt);
   const P = e86Pass(car.z), dz = alongRoad(car.hd !== undefined ? car.hd : car.yaw), vp = abs(car.v);

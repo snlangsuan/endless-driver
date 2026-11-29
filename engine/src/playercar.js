@@ -251,6 +251,7 @@ function pcDraw(p, shadow) {
   if (PCAR && (shadow || view3 || fly.on || (typeof cineOn === 'function' && cineOn()))) one(PCAR);
   if (typeof RIV !== 'undefined' && RIV.C && RIV.s) one(RIV.C);
   if (typeof E86 !== 'undefined' && E86.C && E86.s) one(E86.C);
+  if (typeof TOFU_P !== 'undefined' && TOFU_P.on && TOFU_P.C) one(TOFU_P.C);      // (the white car parked at the tofu shop: ae86.js tofuPark)
 }
 // Whether a sliding car's swung-out tail is into something: its two rear corners as drawn - turned about a point near its front (pcPose) -
 // against what is solid (solidAt), a bridge's balustrade and the coast road's rail. (Only the car's middle was stopped by them: sideways in a

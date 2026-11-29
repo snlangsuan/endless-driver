@@ -903,7 +903,7 @@ fn pal(h: f32) -> vec3f {
     // (a seed of 3 or more names the road word itself: 3 + its number among the sixteen, and the fraction is the seed for the board's colour)
     // (and a seed of 100 or more is a shop's: 100 + the number of its name among the forty-seven + the seed)
     // (and 200 or more an advertisement board's - see below; with no pictures set, painted as a shop's board of a word drawn from its fraction)
-    let adb = sd >= 200.; let named = sd >= 3. && !adb; let shopw = sd >= 100. && !adb; let sd0 = sd; let sd = select(sd0, fract(sd0), named || adb);
+    let spc = sd >= 300.; let adb = sd >= 200. && !spc; let named = sd >= 3. && !adb; let shopw = sd >= 100. && !adb; let sd0 = sd; let sd = select(sd0, fract(sd0), named || adb);
     let hgt = abs(i.m.z); var bg = pal2(sd); var fg = vec3f(.95, .93, .86); let brand = sd > 1.5 && !named;      // (seed 2: the convenience store's board, see below)
     if (dot(bg, vec3f(.3, .6, .1)) > .45) { fg = mix(vec3f(.60, .04, .04), vec3f(.05, .13, .45), step(.5, h2(vec2f(sd * 13., 2.)))); }      // on yellow or white: red or blue letters
     // A shop's board is one of several sorts, as a Thai street's are: a white lightbox with coloured letters; printed vinyl in a strong colour
@@ -921,19 +921,21 @@ fn pal(h: f32) -> vec3f {
     var idx = floor(h2(vec2f(sd * 91., 5.)) * 46.99); if (i.m.z < 0.) { idx = 48. + floor(h2(vec2f(sd * 57., 9.)) * 15.99); } if (named) { idx = 48. + floor(sd0 - 3.); } if (shopw) { idx = floor(sd0 - 100.); }
     if (shopw && idx == 4.) { sty = 2.; bg = vec3f(.42, .02, .02); fg = vec3f(.85, .62, .12); frame = 1.; }      // (a gold shop's: red, its letters gold)
     if (brand) { idx = 47.; bg = vec3f(.24, .07, .36); fg = vec3f(.97, .96, .92); }      // the made-up chain's colours: purple, white letters, a yellow line above and below
+    // (300 and over: the tofu shop's boards - render.js TOFU_SIGNS, in the sheet's blue: a white lightbox, the name in black, the hanging board's in red)
+    if (spc) { idx = floor(sd0 - 300.); sty = 0.; frame = 1.; bg = vec3f(.90, .89, .85); fg = select(vec3f(.06, .06, .07), vec3f(.62, .05, .04), idx > .5); }
     var ink = 0.;
     if (hgt > wd * 1.4) {
       let u = q.x / (wd * .86) + .5; let v = .5 - q.y / (hgt * .92);
-      if (u > 0. && u < 1. && v > 0. && v < 1.) { ink = textureSampleLevel(tSign, sMir, vec2f(1024. + (idx % 16. + u) * 64., (floor(idx / 16.) + v) * 256.) / vec2f(2048., 2048.), 0.).r; }
+      if (u > 0. && u < 1. && v > 0. && v < 1.) { let t4 = textureSampleLevel(tSign, sMir, vec2f(1024. + (idx % 16. + u) * 64., (floor(idx / 16.) + v) * 256.) / vec2f(2048., 2048.), 0.); ink = select(t4.r, t4.b, spc); }
     } else {
       var tw = wd * .92; var th = tw / 4.; if (th > hgt * .86) { th = hgt * .86; tw = th * 4.; }
       let u = q.x / tw + .5; let v = .5 - q.y / th;
-      if (u > 0. && u < 1. && v > 0. && v < 1.) { ink = textureSampleLevel(tSign, sMir, vec2f((idx % 4. + u) * 256., (floor(idx / 4.) + v) * 64.) / vec2f(2048., 2048.), 0.).r; }
+      if (u > 0. && u < 1. && v > 0. && v < 1.) { let t4 = textureSampleLevel(tSign, sMir, vec2f((idx % 4. + u) * 256., (floor(idx / 4.) + v) * 64.) / vec2f(2048., 2048.), 0.); ink = select(t4.r, t4.b, spc); }
     }
     alb = mix(bg, fg, mix(ink, .25, ss(20., 55., dcb))) * (.9 + .1 * vn(q * 6.));
     // (an advertisement board - seed 200 + its place among the four + a fraction: the picture set in assets/ads.json, in a thin steel frame,
     // lit at night from within; when there are none, the board stays as above - the place's words from its fraction)
-    if (sd0 >= 200.) { let have = textureSampleLevel(tSign, sMir, vec2f(.5, 2047.5) / 2048., 0.).g > .5;
+    if (sd0 >= 200. && !spc) { let have = textureSampleLevel(tSign, sMir, vec2f(.5, 2047.5) / 2048., 0.).g > .5;
       if (have) { let slot = floor(sd0 - 200.) % 4.; let u = q.x / wd + .5; let v = .5 - q.y / hgt;
         let px = vec2f((slot % 2.) * 1024. + clamp(u, 0., 1.) * 1023., 1024. + floor(slot / 2.) * 512. + clamp(v, 0., 1.) * 511.);
         let pic = textureSampleLevel(tSign, sMir, px / 2048., 0.).rgb; alb = pic * pic * .92;

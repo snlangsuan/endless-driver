@@ -82,8 +82,8 @@ function sculpt(key, chains, cell = 0.006, K = 0.011) {
 // its lights and its board out - a grocery stays open a little later, to nine or ten; the convenience store never shuts (it carries no hours).
 // Each shop its own times, to the half hour, from those of its trade (r1, r2: its own random numbers). The shader reads them back from the
 // box's shape slot (common.wgsl hrsOpen): 1000 * H, H = 1 + c + 12 o, opening at 5.5 + o / 2 o'clock and shutting at 17 + c / 2; and +128000
-// on a shutter, which is there only while the shop is shut. kind: -1 shut for good (to let), 1-5 a shophouse's (sk), 10 a showroom, 11 a store.
-const HRS = (kind, r1 = 0, r2 = 0) => { const [o0, o1, c0, c1] = { [-1]: [9.5, 9.5, 17, 17], 1: [5.5, 6.5, 20, 22.5], 2: [6, 7, 17, 21], 3: [8.5, 9.5, 17, 18], 4: [8, 9, 18, 21], 5: [8, 8.5, 17, 18.5], 10: [8.5, 9.5, 17.5, 19], 11: [7, 8, 17, 18] }[kind];
+// on a shutter, which is there only while the shop is shut. kind: -1 shut for good (to let), 1-5 a shophouse's (sk), 10 a showroom, 11 a store, 12 the tofu shop (open at half past five: tofu is made before dawn).
+const HRS = (kind, r1 = 0, r2 = 0) => { const [o0, o1, c0, c1] = { [-1]: [9.5, 9.5, 17, 17], 1: [5.5, 6.5, 20, 22.5], 2: [6, 7, 17, 21], 3: [8.5, 9.5, 17, 18], 4: [8, 9, 18, 21], 5: [8, 8.5, 17, 18.5], 10: [8.5, 9.5, 17.5, 19], 11: [7, 8, 17, 18], 12: [5.5, 5.5, 18, 18] }[kind];
   const q = (a, b, r) => a + Math.round(r * (b - a) * 2) / 2; return 1000 * (1 + Math.round((q(c0, c1, r1) - 17) * 2) + 12 * Math.round((q(o0, o1, r2) - 5.5) * 2)); };
 // A convenience store's car park (see the street's blocks in buildChunk): the store stands CONV_BACK further back than the row it replaces, and
 // has two ways in across the footpath, one at each end of its apron. convOf(blk, side): the store's width if block blk has one on that side, else 0
@@ -111,6 +111,32 @@ const convOf = (blk, side) => { const key = blk * 2 + (side > 0 ? 1 : 0); let v 
       // (and, kept with them, the car park's own rectangle for convIn: the unit's middle, its turn, the apron's middle along and half its width, its depth)
       v.geo = [roadX(z3) + nx * (sb + 6), cz, c, sn, X, (Wb + 9.4) / 2, 5.1, fwd - 8.05]; } }
   twS = tw0; Object.assign(RV, keep); if (CVC.size > 4000) CVC.clear(); CVC.set(key, v); return v; };
+// The tofu shop (みどり豆腐店 - the name on the white car's doors, playercar.js E86_SHOP). In the first town after a mountain pass - the stretch
+// straight after it, or the one after that with only plain between - one unit of a row near the town's south end, the end a car coming down
+// the pass enters by, is a small Japanese shop of two storeys: a white board over a front of glass and wood, a hanging board, a vending
+// machine and crates by the door, a tiled roof; and drawn up on the apron before it, along the street, the white car itself, parked (ae86.js
+// tofuPark draws it, from the same place). tofuOf(seg): { blk, side, k } - its block, the side of the street, the shop's own unit (the
+// block's second, um 1); the car stands across the line between that unit and the next. The block is one the street's lots make a row of
+// shophouses anyway (not a square, a market, a temple, a store), standing furthest back (10.6 m - room for the car on its apron), clear of
+// rivers and underpasses, well inside the town.
+const TFC = new Map();
+const tofuOf = (seg) => { let v = TFC.get(seg); if (v !== undefined) return v; v = null;
+  const sp = townSpan(seg), pass = (q) => zoneOf(q) === 1 && !tunS(q);
+  if (sp && (pass(seg - 1) || (zoneOf(seg - 1) === 0 && pass(seg - 2)))) {
+    const tw0 = twS, keep = Object.assign({}, RV), tch = ph(seg, 300), side = ph(seg, 990) < 0.5 ? 1 : -1, z0 = (seg + 0.5 - sp[0]) * SEG;
+    for (let blk = Math.ceil((z0 + 110) / 36); blk * 36 < z0 + 800 && !v; blk++) {
+      const k = blk * 9 + 1, za = (k + 0.5) * 4, bq = blk * 2 + (side > 0 ? 1 : 0), bt = ph(bq, 310 + seg), sg = floor(blk / 12);
+      if (townW(za) < 0.9 || twS !== seg || townW(za + 4) < 0.9 || nearRiv(za, 12) || nearRiv(za + 4, 12) || floor(ph(bq, 330 + seg) * 3) !== 2 || (udOf(blk * 36 + 18) && abs(blk * 36 + 18 - UD.zc) < 200)) continue;
+      let kind = bt < 0.13 ? 1 : bt < 0.27 ? 2 : bt < 0.27 + (tch < 0.6 ? 0.13 : 0.04) ? 3 : bt > 0.94 ? 5 : 0;
+      if (((blk % 24) + 24) % 24 === floor(tch * 24) && (side > 0) === (ph(seg, 301) < 0.5)) kind = 4;
+      if (kind !== 0 || (blk - sg * 12 === 2 + floor(ph(sg, 346 + seg) * 7.99) && (side > 0) === (ph(sg, 348 + seg) < 0.5))) continue;
+      v = { blk, side, k, seg }; }
+    twS = tw0; Object.assign(RV, keep); }
+  if (TFC.size > 400) TFC.clear(); TFC.set(seg, v); return v; };
+// where the car stands: [x, y, z, yaw] - on the apron 1.5 m out from the row's front (10.6 m from the road's middle), across the line between
+// the shop's unit and the next, nose along the street the way traffic on that side goes (keeping left: on the -x side toward +z), on its wheels
+const tofuCar = (T) => { const zc = (T.k + 1) * 4, a = atan2(roadX(zc + 1) - roadX(zc - 1), 2), nx = cos(a) * T.side, nz = -sin(a) * T.side, d = 10.6 - 1.5, x = roadX(zc) + nx * d, z = zc + nz * d;
+  return [x, roadYs(z) + FOOT_H + 0.012, z, atan2(roadSl(z), 1) + (T.side > 0 ? PI : 0)]; };
 // A town's school and its football field (โรงเรียน, สนามฟุตบอล): every town has one or the other, or both. Each takes the far part of the
 // lots between two lanes, b and b + 1, on one side of the street - 75 to 160 m out along lane b, the whole width across to lane b + 1 - in
 // place of the houses there. civSites(seg): the town's sites [b, side, kind (1 school, 2 field)], chosen near its middle where the lanes run
@@ -609,6 +635,7 @@ function buildChunk(cx, cz) {
         // last two blocks of its twelve, so two of them are at least 180 m apart. It takes the place of a row of shophouses or of a large shop.
         const sg = floor(blk / 12), store = (kind === 0 || kind === 2) && blk - sg * 12 === 2 + floor(ph(sg, 346 + seg) * 7.99) && (side > 0) === (ph(sg, 348 + seg) < 0.5);
         if (store) kind = 2;
+        const TF = tofuOf(seg), tfB = !!TF && TF.blk === blk && TF.side === side;      // (the tofu shop's block and side: see tofuOf)
         const sb = store ? sb0 + CONV_BACK : sb0;      // (a convenience store stands further back, behind its car park)
         const nx = cos(a) * side, nz = -sin(a) * side, cx = roadX(z) + nx * (sb + DEP / 2), cz = z + nz * (sb + DEP / 2); const own = inside(cx, cz); if (!own && !(cx >= ox - 18 && cx < ox + CH + 18 && cz >= oz - 18 && cz < oz + CH + 18)) continue;
         const hb = ph(blk, side + 7 + seg), stB = hb < (tch < 0.4 ? 0.62 : tch > 0.75 ? 0.08 : 0.2) ? 2 : hb < (tch > 0.75 ? 0.6 : 0.85) ? 3 : 4, old = stB === 2 && ph(blk, side + 11) < 0.7, balc = ph(blk, side + 13) < 0.55;
@@ -957,6 +984,37 @@ function buildChunk(cx, cz) {
         const wc = wood || u(141) < 0.38 ? sd : bs + (sd - 0.5) * 0.012;      // (the row's colour, nudged so that each unit still lights its own windows and wears its own stains)      // the wall's colour: the row's, or (four units in ten, and all timber ones) this unit's own
         const sk0 = u(60) < 0.22 ? 0 : 1 + floor(u(61) * 4.999), sk = sk0 === 3 && u(140) > 0.2 ? 1 : sk0, wm = wood ? 16 : 18;
         const cyl = (lx, ly, lz, r, lx1, ly1, lz1, r1, m) => { const p0 = Wd(lx, lz), p1 = Wd(lx1, lz1); far.push(p0[0], y + ly, p0[1], r, p1[0], y + ly1, p1[1], r1, -1, m); };
+        if (tfB && um === 1) {         // the tofu shop (tofuOf): two storeys, its own front; the car on the apron is the page's (ae86.js tofuPark)
+          const TH = 6.6, hT = HRS(12), ws = 0.08, vx = -side * (Wf / 2 - 0.62), AY = 0.45;      // (vx: the vending machine, on the side away from the car; AY: the apron's top)
+          put(0, (TH + GF) / 2, 0, Ww, TH - GF, DEP, 18, ws, 0, hT);                                       // the upper floor
+          put(0, GF / 2, -SD / 2, Ww, GF, DEP - SD, 18, ws);                                                  // behind the shop: the workroom where the tofu is made
+          for (const d of [-1, 1]) { put(d * Wf / 2, GF / 2 + 0.01, F - SD / 2, 0.16, GF + 0.02, SD, 18, ws); put(d * Wf / 2, TH / 2, F + 0.1, 0.3, TH, 0.32, 18, ws); }      // side walls, piers
+          put(0, 0.3, F - SD / 2 + 0.2, Wf, 0.12, SD + 0.4, 2);                                                // the shop floor
+          put(0, 1.72, zb, Wf - 0.3, 2.6, 0.08, 16, 0.35);                                                    // its back wall, boarded
+          // the front: wooden sliding doors glazed in small panes on one side, a glass-topped cold case on the other, a beam over them
+          put(-vx / 2, 1.6, F - 0.1, Wf / 2 - 0.15, 2.5, 0.04, 17, 0.75, 0, hT);
+          for (let i = 0; i <= 3; i++) put(-vx / 2 + (i / 3 - 0.5) * (Wf / 2 - 0.2), 1.6, F - 0.07, 0.06, 2.5, 0.06, 35, 0.4);
+          for (const hy of [0.4, 1.25, 2.1, 2.82]) put(-vx / 2, hy, F - 0.07, Wf / 2 - 0.15, 0.05, 0.06, 35, 0.4);
+          put(vx / 2, 0.82, F - 0.55, Wf / 2 - 0.35, 0.95, 0.7, 19); put(vx / 2, 1.45, F - 0.55, Wf / 2 - 0.35, 0.3, 0.7, 17, 0.9, 0, hT);
+          put(0, 2.98, F - 0.02, Wf, 0.3, 0.14, 35, 0.4);
+          put(0, 3.12, F + 0.55, Wf, 0.05, 1.1, 1, 0.15, 0.2);                                                 // a short eave of dark tin over the front
+          put(0, 3.68, F + 0.1, Wf - 0.2, 0.82, 0.1, 23, 300.5, 0, hT);                                       // the white board: みどり豆腐店 (render.js TOFU_SIGNS 0)
+          put(-vx * 0.98, 4.45, F + 0.5, 0.1, 1.5, 0.52, 23, 301.5, 0, hT);                                   // a board hung out from the pier, read downward: とうふ (1)
+          // the upper floor: a narrow balcony with a steel rail, a glazed door and a window; an air conditioner
+          put(0, 4.2, F + 0.42, Wf - 0.3, 0.1, 0.8, 2);
+          put(0, 5.15, F + 0.8, Wf - 0.3, 0.05, 0.05, 4); put(0, 4.4, F + 0.8, Wf - 0.3, 0.04, 0.04, 4); for (let x = -1.75; x <= 1.76; x += 0.35) put(x * Wf / UW, 4.78, F + 0.8, 0.03, 0.76, 0.03, 4);
+          put(-0.85, 5.3, F + 0.02, 1.0, 2.1, 0.08, 19); put(-0.85, 5.28, F + 0.075, 0.86, 1.96, 0.04, 17, u(11));
+          put(0.95, 5.55, F + 0.02, 1.4, 1.2, 0.08, 19); put(0.95, 5.55, F + 0.075, 1.26, 1.06, 0.04, 17, u(21)); put(0.95, 5.55, F + 0.115, 0.04, 1.06, 0.02, 19);
+          put(1.2, 4.55, F + 0.24, 0.8, 0.55, 0.32, 22);
+          put(0, TH + 0.6, 0, Ww, 1.2, DEP + 0.6, 9, 0.3, 0, 1);                                               // a low tiled roof, its ridge along the street
+          // by the door: a drinks vending machine, lit, and crates stacked beside it
+          put(vx, AY + 0.92, F + 0.5, 0.95, 1.84, 0.7, 19); put(vx, AY + 1.15, F + 0.86, 0.8, 1.15, 0.03, 17, 0.97);
+          for (let i = 0; i < 3; i++) put(vx + side * 1.0, AY + 0.15 + i * 0.3, F + 0.45, 0.55, 0.29, 0.4, 57, 0.2 + i * 0.1);
+          put(-0.9, 1.33, -F - 0.03, 0.9, 2.0, 0.06, 4); cyl(0.9, 0.3, -F - 0.7, 0.42, 0.9, 1.3, -F - 0.7, 0.36, 4);      // the back door, a water jar
+          if (sb - svW(z) > 8.05) { const lz0 = F, lz1 = sb - 1.9 - svW(z), zm2 = (lz0 + lz1) / 2, qa = Wd(-UW / 2, zm2), qb = Wd(UW / 2, zm2), q = Wd(0, zm2), ga = roadYs(qa[1]), gb = roadYs(qb[1]);      // the apron, as every unit's
+            boxes.push(q[0], (ga + gb) / 2 + FOOT_H - 0.201, q[1], yaw + PI / 2, lz1 - lz0, 0.4, Math.hypot(UW, gb - ga) + 0.03, -atan2(gb - ga, UW), 2, 11, 0.4, 0); }
+          continue;
+        }
         // (parked two-wheelers: mostly motorcycles, now and then a bicycle - see mbike and bicycle above)
         const Wtw = (lx, lz) => [cx + lx * c + lz * sn, cz - lx * sn + lz * c], bike = (lx, lz, s2) => { const qb = Wtw(lx, lz), yb = walkY(qb[0], qb[1]) - 0.01; if ((s2 * 31.7) % 1 < 0.22) bicycle(Wtw, yaw, yb, lx, lz, s2); else mbike(Wtw, yaw, yb, lx, lz, s2); };      // (on the raised footpath where they stand on it: walkY)
         // a pickup truck drawn up before a shut shop where the row stands back from the footpath: white, silver or black
@@ -1007,10 +1065,10 @@ function buildChunk(cx, cz) {
         // its grade so that unit meets unit without a step (footR)
         if (sb - svW(z) > 8.05) { const lz0 = F, lz1 = sb - 1.9 - svW(z), zm2 = (lz0 + lz1) / 2, qa = Wd(-UW / 2, zm2), qb = Wd(UW / 2, zm2), q = Wd(0, zm2), ga = roadYs(qa[1]), gb = roadYs(qb[1]);
           boxes.push(q[0], (ga + gb) / 2 + FOOT_H - 0.201, q[1], yaw + PI / 2, lz1 - lz0, 0.4, Math.hypot(UW, gb - ga) + 0.03, -atan2(gb - ga, UW), 2, 11, 0.4, 0); }
-        const trk = sk === 0 && sb > 10 && um > 0 && um < 7 && u(142) < 0.45; if (trk) truck(0, F + 1.45, u(143));
+        const trk = sk === 0 && sb > 10 && um > 0 && um < 7 && u(142) < 0.45 && !(tfB && um <= 3);      // (none where the white car stands, by the tofu shop) if (trk) truck(0, F + 1.45, u(143));
         const kz = F + sb - 4.75 - svW(z);                                                        // just inside the kerb (which, where frontage roads leave the main road for an underpass, stands out beyond them: at 4.75 m from the road's middle these stood in the frontage road's way)
         if (u(81) < 0.3) bike(u(82) * 2.8 - 1.4, kz, u(83)); if (u(84) < 0.12) bike(u(85) * 2.8 - 1.4, kz, u(86));      // motorcycles left at the kerb
-        if (sk && u(87) < 0.2) put(u(88) * 2 - 1, 0.78, F + 2.3, 0.6, 0.95, 0.05, 23, sgn(u(89)), 0.18, hU);                       // a board standing on the footpath
+        if (sk && u(87) < 0.2 && !(tfB && um === 2)) put(u(88) * 2 - 1, 0.78, F + 2.3, 0.6, 0.95, 0.05, 23, sgn(u(89)), 0.18, hU);                       // a board standing on the footpath
         if (wood) {
           put(-Wf / 2, Hh / 2, F + 0.05, 0.18, Hh, 0.18, 4); if (endU) put(Wf / 2, Hh / 2, F + 0.05, 0.18, Hh, 0.18, 4);      // posts (one between each pair of units, not two in the same place)
           put(0, 3.1, F + 1.05, Wf, 0.05, 2.3, 1, bs, 0.2);                                                                // tin lean-to over the footpath
@@ -1060,9 +1118,11 @@ function buildChunk(cx, cz) {
         if (u(93) < 0.45) { put(0.3, 1.45, -F - 1.25, UW - 0.8, 2.3, 2.5, 18, u(94)); put(0.3, 2.78, -F - 1.4, UW - 0.3, 0.05, 3.1, 1, u(95), -0.13); }      // a kitchen built on at the back under a tin roof
         else { put(-0.9, 1.33, -F - 0.03, 0.9, 2.0, 0.06, 4); if (u(94) < 0.5) cyl(0.9, 0.3, -F - 0.7, 0.42, 0.9, 1.3, -F - 0.7, 0.36, 4); }                 // or just the back door and a water jar
         if (!wood && (last || um === 0) && u(97) < 0.3 && st > 2) put((last ? side : -side) * (Ww / 2 + 0.07), 8.2, 0.5, 0.08, 2.6, 6, 23, 200 + floor(u(99) * 3.999) + 0.01 + 0.98 * u(98), 0, 16);                   // a big advertisement on the end wall (render.js: ADS; the shape number, 10 + its width)
-        if (u(53) < 0.22 && !trk) { put(u(54) < 0.5 ? -1.5 : 1.5, 0.52, F + 0.7, 0.5, 0.45, 0.5, 2); const px = (u(54) < 0.5 ? -1.5 : 1.5), wx = cx + px * c + (F + 0.7) * sn, wz = cz - px * sn + (F + 0.7) * c; if (inside(wx, wz)) plant(TREES[8 + (u(55) < 0.4 ? 1 : 0)], wx, wz, u(56) * 6, 0.45); }   // a potted shrub by the door
+        if (u(53) < 0.22 && !trk && !(tfB && um === 2)) { put(u(54) < 0.5 ? -1.5 : 1.5, 0.52, F + 0.7, 0.5, 0.45, 0.5, 2); const px = (u(54) < 0.5 ? -1.5 : 1.5), wx = cx + px * c + (F + 0.7) * sn, wz = cz - px * sn + (F + 0.7) * c; if (inside(wx, wz)) plant(TREES[8 + (u(55) < 0.4 ? 1 : 0)], wx, wz, u(56) * 6, 0.45); }   // a potted shrub by the door
       }
     }
+    // the white car parked before the tofu shop: drawn by the page (ae86.js tofuPark), solid here - the car stops at it
+    for (const s9 of new Set([floor(oz / SEG), floor((oz + CH) / SEG)])) { const T = tofuOf(s9); if (!T) continue; const p = tofuCar(T); if (inside(p[0], p[2])) xcol.push(p[0], p[2], p[3], 0.85, 2.15, p[1] - 0.05, p[1] + 1.3); }
     // the kerb: a line of stones standing 15 cm above the road, 3.88 m from its middle measured along x (as the ground's own kerb paint is),
     // in pieces 2.5 m long that stop clear of the lanes' mouths and of the bridge
     for (let k = Math.ceil(oz / 2.5 - 0.5); (k + 0.5) * 2.5 < oz + CH; k++) {
