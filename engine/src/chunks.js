@@ -1098,6 +1098,9 @@ function buildChunk(cx, cz) {
         // (and its hours - HRS: a shut one is dark at night, sign and all; the others pull a shutter down - or close the folding doors - at their hour, and put out their lights)
         const hU = HRS(sk || -1, u(160), u(161)), SHUT = hU + 128000; if (sk) put(0, 1.7, F + 0.04, wood ? Wf - 0.1 : Wf - 0.3, 2.7, 0.06, wood ? 35 : 32, u(63), 0, SHUT);
         const SW = [u(141) < 0.4 ? [27, 26] : [11, 0, 5, 24, 25, 32, 33, 34, 41, 8], [11, 28, 29, 40, 45, 44, 11, 11], [0, 1, 2, 9, 22, 23, 30, 31, 21], [4], [3, 13, 14, 12, 20, 35, 19, 7, 6, 24, 25], [5, 16, 38]][sk], sWord = SW[floor(u(4) * SW.length * 0.999)], sgn = (hc) => 100 + sWord + 0.01 + 0.98 * hc;
+        // (a shop to let - the word on its board ให้เช่า: render.js SIGNS 27 - has besides a paper notice stuck on its shutter or its doors, red
+        // letters on white: ให้เช่า, and a number to call - render.js TOFU_CELLS 10)
+        if (sk === 0 && sWord === 27) put((u(66) - 0.5) * 1.4, 1.5 + u(67) * 0.35, F - 0.104, 0.42, 0.6, 0.008, 23, 310.85);
         if (sk === 1) {                // grocery (โชห่วย): shelves on three walls, a drinks fridge, cardboard boxes of stock out in front
           put(0, 1.72, zb, Wf - 0.3, 2.6, 0.08, 31, u(62), 0, hU); for (const d of [-1, 1]) put(d * (Wf / 2 - 0.36), 1.45, F - SD / 2 - 0.4, 0.5, 2.1, SD - 1.4, 31, u(65 + d), 0, hU);
           put(1.22, 1.3, F - 0.55, 0.7, 1.9, 0.66, 19); put(1.22, 1.38, F - 0.2, 0.58, 1.55, 0.03, 17, 0.9, 0, hU);
@@ -1137,19 +1140,26 @@ function buildChunk(cx, cz) {
         if (u(1) < 0.45) put(0, 2.72, F + 2.2, UW * 0.92, 0.04, 1.3, u(8) < 0.5 ? 36 : 1, u(8) < 0.5 ? [0.63, 0.63, 0.48, 0.48, 0.1][floor(u(2) * 4.99)] : u(2), 0.3);  // extra awning out over the footpath: tin, or striped canvas
         if (u(3) < (sk ? 0.78 : 0.4)) put(0, 4.05, F + 0.12, UW * (0.5 + 0.34 * (u(10) < 0.6 ? 1 : u(10))), 0.6 + 0.45 * u(11), 0.1, 23, sgn(u(9)), 0, hU);                     // the shop's sign across the front
         if (u(5) < 0.1) put((u(6) < 0.5 ? -1 : 1) * (UW / 2 - 0.25), 3.98, F + 1.0, 0.14, 0.8, 1.2, 23, sgn(u(7)), 0, hU);   // now and then a small lightbox standing out from the wall above the canopy
+        // A window as it is built in a wall of block and render: set back in its opening, the wall's thickness round it - its reveals, 14 cm deep,
+        // in the wall's own render - so that its frame stands in shadow under the head and the glass, back with it, shows the room behind
+        // (scene.wgsl: glass). (They stood in front of the wall, flat on it, the glass proud of the render.) mid: a mullion; sill: one of its own.
+        const win = (wx, wy, w, h, gs, mid, sill) => { const d = 0.14, wl = wood ? 16 : 6;
+          for (const e of [-1, 1]) put(wx + e * (w / 2 + 0.06), wy, F + d / 2, 0.12, h + 0.2, d, wl, wc);
+          put(wx, wy + h / 2 + 0.05, F + d / 2, w + 0.24, 0.1, d, wl, wc);
+          put(wx, wy, F + 0.01, w, h, 0.04, 19); put(wx, wy - 0.02, F + 0.035, w - 0.14, h - 0.16, 0.02, 17, gs); if (mid) put(wx, wy - 0.02, F + 0.05, 0.05, h - 0.16, 0.03, 19);
+          if (sill) put(wx, wy - h / 2 - 0.03, F + 0.1, w + 0.2, 0.06, 0.2, 2); };
         for (let f = 1; f < st; f++) {
           const yb = 5 + (f - 1) * 3;
           if (balc) {         // a balcony: slab, parapet or bars, a glazed door and a window behind
             put(0, yb + 0.05, F + 0.5, Wf - 0.3, 0.1, 1.0, 2);
             if (bs < 0.5) put(0, yb + 0.55, F + 0.97, Wf - 0.3, 0.9, 0.08, 18, bs);
             else { put(0, yb + 1.0, F + 0.97, Wf - 0.3, 0.05, 0.05, 4); put(0, yb + 0.25, F + 0.97, Wf - 0.3, 0.04, 0.04, 4); for (let x = -1.75; x <= 1.76; x += 0.35) put(x * Wf / UW, yb + 0.6, F + 0.97, 0.03, 0.8, 0.03, 4); }
-            put(-0.85, yb + 1.15, F + 0.02, 1.0, 2.2, 0.08, 19); put(-0.85, yb + 1.13, F + 0.075, 0.86, 2.06, 0.04, 17, u(10 + f));
-            put(0.95, yb + 1.55, F + 0.02, 1.4, 1.3, 0.08, 19); put(0.95, yb + 1.55, F + 0.075, 1.26, 1.16, 0.04, 17, u(20 + f)); put(0.95, yb + 1.55, F + 0.115, 0.04, 1.16, 0.02, 19);
+            win(-0.85, yb + 1.15, 1.0, 2.2, u(10 + f), false, false); win(0.95, yb + 1.55, 1.4, 1.3, u(20 + f), true, true);
             if (u(92 + f) < 0.3) { put(0, yb + 1.95, F + 0.98, Wf - 0.3, 1.85, 0.04, 27, bs); for (const d of [-1, 1]) put(d * (Wf / 2 - 0.17), yb + 1.95, F + 0.5, 0.04, 1.85, 0.95, 4); }      // caged in with steel bars (เหล็กดัด)
             else if (u(96 + f) < 0.35) { put(0, yb + 2.02, F + 0.8, Wf - 0.6, 0.025, 0.025, 4); for (let i = 0; i < 5; i++) { const L = 0.45 + u(100 + i + f * 4) * 0.45; put(-1.4 + i * 0.68 + (u(104 + i + f * 4) - 0.5) * 0.15, yb + 2.0 - L / 2, F + 0.8, 0.34 + 0.2 * u(110 + i + f), L, 0.02, 56, u(104 + i + f * 4)); } }     // washing hung out on a rail: cloth, each piece its own length
           } else {            // a flat front: two windows, each under a concrete sunshade
             for (const wx of [-0.95, 0.95]) {
-              put(wx, yb + 1.55, F + 0.02, 1.35, 1.4, 0.08, 19); put(wx, yb + 1.55, F + 0.075, 1.2, 1.26, 0.04, 17, u(30 + f + (wx > 0 ? 5 : 0))); put(wx, yb + 1.55, F + 0.115, 0.04, 1.26, 0.02, 19);
+              win(wx, yb + 1.55, 1.35, 1.4, u(30 + f + (wx > 0 ? 5 : 0)), true, false);
               put(wx, yb + 2.35, F + 0.22, 1.6, 0.07, 0.45, 2); put(wx, yb + 0.82, F + 0.08, 1.5, 0.06, 0.16, 2);
               if (u(92 + f) < 0.3) put(wx, yb + 1.55, F + 0.3, 1.5, 1.5, 0.04, 27, bs);                 // a cage of steel bars over the window
             }

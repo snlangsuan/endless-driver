@@ -555,6 +555,21 @@ fn pal(h: f32) -> vec3f {
   if (h < .53) { return vec3f(.78, .58, .55); } if (h < .92) { return vec3f(.82, .80, .73); } return vec3f(.58, .74, .64);      // mostly cream and off-white, as Thai towns are painted
 }
 // houses: weathered board walls, corrugated sheet roofs, dark openings, posts
+// The room behind a window, seen through it (glass, mat 17, and the windows painted on the blocks, mat 7 and 8): from a point p on the pane
+// (metres, its middle 0), looking along rd in the pane's own terms (x and y across it, z into the wall), the line of sight meets the room's
+// back wall D in, a side wall (hw either side), the floor (yf) or the ceiling (yt). Each lit as dimly as a room is by day - a little of the
+// sky's light, less the deeper - or, where its lamp is on (lit), warm and brighter toward the ceiling. s: the room's own colour.
+fn room(p: vec2f, rd: vec3f, hw: f32, yf: f32, yt: f32, D: f32, s: f32, lit: f32) -> vec3f {
+  let tb = D / rd.z; let ts = (sign(rd.x) * hw - p.x) / select(rd.x, 1e-4, abs(rd.x) < 1e-4); let tv = (select(yf, yt, rd.y > 0.) - p.y) / select(rd.y, 1e-4, abs(rd.y) < 1e-4);
+  let th = min(tb, min(abs(ts), abs(tv))); let hp = vec3f(p, 0.) + rd * th;
+  let wc = mix(vec3f(.62, .58, .50), pal(fract(s * 7.3)), .5);
+  var rc = wc * .8;                                                                                  // the back wall
+  if (abs(ts) <= th + 1e-4 && abs(ts) < tb) { rc = wc * .62; }                                       // a side wall
+  if (abs(tv) <= th + 1e-4 && abs(tv) < tb && abs(tv) <= abs(ts)) { rc = select(vec3f(.26, .19, .13), vec3f(.72, .70, .66), rd.y > 0.); }      // the ceiling, or the floor
+  rc *= .8 + .2 * vn(hp.xy * 3. + hp.z + s * 9.);
+  let deep = exp(-hp.z * .32); let up = ss(yf, yt, hp.y);
+  return rc * (g.amb.rgb * .28 + g.sunCol.rgb * .03) * (.3 + .7 * deep) + rc * vec3f(1., .74, .42) * lit * (.35 + .9 * up) * (.5 + .5 * deep);
+}
 @fragment fn fsBox(i: XO) -> @location(0) vec4f {
   let n = normalize(i.n); let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
   var uv = i.lp.xy; if (abs(i.ln.y) > .5) { uv = i.lp.xz; } else if (abs(i.ln.x) > .5) { uv = i.lp.zy; }
@@ -922,12 +937,17 @@ fn pal(h: f32) -> vec3f {
     if (shopw && idx == 4.) { sty = 2.; bg = vec3f(.42, .02, .02); fg = vec3f(.85, .62, .12); frame = 1.; }      // (a gold shop's: red, its letters gold)
     if (brand) { idx = 47.; bg = vec3f(.24, .07, .36); fg = vec3f(.97, .96, .92); }      // the made-up chain's colours: purple, white letters, a yellow line above and below
     // (300 and over: the tofu shop's boards - render.js TOFU_CELLS, in the sheet's blue, each cell stretched over the whole face; the fraction
-    // its colours: under .25 white canvas, then yellow, black letters on both, lit from within; .5 to .75 navy cloth, white, unlit)
+    // its colours: under .25 white canvas, then yellow, black letters on both, lit from within; .5 to .75 navy cloth, white, unlit; from .75
+    // white paper, red letters, unlit)
     let fr3 = fract(sd0);
-    if (spc) { idx = floor(sd0 - 300.); sty = 0.; frame = 0.; bg = select(select(vec3f(.92, .90, .84), vec3f(.95, .76, .07), fr3 >= .25), vec3f(.05, .09, .28), fr3 >= .5);
-      fg = select(vec3f(.04, .04, .045), vec3f(.92, .92, .90), fr3 >= .5); }
+    if (spc) { idx = floor(sd0 - 300.); sty = 0.; frame = 0.; bg = select(select(select(vec3f(.92, .90, .84), vec3f(.95, .76, .07), fr3 >= .25), vec3f(.05, .09, .28), fr3 >= .5), vec3f(.90, .89, .86), fr3 >= .75);
+      fg = select(select(vec3f(.04, .04, .045), vec3f(.92, .92, .90), fr3 >= .5), vec3f(.72, .05, .04), fr3 >= .75); }
+    // (ให้เช่า - to let - is written on a white lightbox only: a shop's board in any other dress, left when it shut, is bare - its notice is the
+    // paper on the shutter, chunks.js)
+    let bareLet = shopw && !spc && idx == 27. && sty > .5;
     var ink = 0.;
-    if (spc) { let u = q.x / (wd * .96) + .5; let v = .5 - q.y / (hgt * .96);
+    if (bareLet) { ink = 0.; }
+    else if (spc) { let u = q.x / (wd * .96) + .5; let v = .5 - q.y / (hgt * .96);
       if (u > 0. && u < 1. && v > 0. && v < 1.) { ink = textureSampleLevel(tSign, sMir, vec2f((idx % 4. + u) * 256., (floor(idx / 4.) + v) * 64.) / vec2f(2048., 2048.), 0.).b; } }
     else if (hgt > wd * 1.4) {
       let u = q.x / (wd * .86) + .5; let v = .5 - q.y / (hgt * .92);
@@ -982,7 +1002,16 @@ fn pal(h: f32) -> vec3f {
     var pane = mix(vec3f(.04, .055, .07), vec3f(.10, .15, .20), fy);
     { let ch2 = h2(wid + 5.3); if (ch2 > .5) { let open = .2 + .65 * h2(wid + 8.1); pane = mix(pane, mix(vec3f(.42, .40, .34), pal2(ch2 * 7.), .35) * (.3 + .1 * sin(wx * 80.)), step(open, abs(wx - .5) * 2.) * .85); } }
     { let sx = step(.19, fx) * step(fx, .81) * sidef; wall = mix(wall, vec3f(.66, .65, .62), sx * step(.305, fy) * step(fy, .34)); wall *= 1. - .3 * sx * step(.2, fy) * step(fy, .305) * (1. - (.305 - fy) / .105); }
-    alb = mix(wall, mix(pane, vec3f(.60, .61, .63), frame), win); emi = vec3f(1., .74, .40) * lit * win * (1. - frame) * 1.5; gloss = win * mix(.8, .4, frame); refl = win * (1. - frame);
+    // (and near to, the room behind each window - room(), as glass has it: the bay's width, the storey's height, 4 m deep; its curtain, where
+    // it has one, in front of it. Beyond 120 m the windows are as they were: a dark pane, lit or not.)
+    let kr = (1. - ss(40., 120., dcb)) * win * (1. - frame);
+    var rm = vec3f(0.); var cm = 0.;
+    if (kr > 0.) { let wW = .56 * cw; let wH = .46 * ch; let rd = vec3f(dot(-V, Tub), dot(-V, Tvb), max(dot(V, n), .05));
+      let p = vec2f((wx - .5) * wW, (wy - .5) * wH); let yf = -.5 * wH - .34 * ch;
+      rm = room(p, rd, cw * .5, yf, yf + ch - .3, 4., h2(wid + 2.2), lit);
+      { let ch2 = h2(wid + 5.3); if (ch2 > .5) { cm = step(.2 + .65 * h2(wid + 8.1), abs(wx - .5) * 2.) * .85; } } }
+    pane = mix(pane, vec3f(.015, .02, .025), kr * (1. - cm));
+    alb = mix(wall, mix(pane, vec3f(.60, .61, .63), frame), win); emi = vec3f(1., .74, .40) * lit * win * (1. - frame) * 1.5 * (1. - kr * (1. - cm)) + rm * kr * (1. - cm); gloss = win * mix(.8, .4, frame); refl = win * (1. - frame);
     if (g.camM.w > .5) {      // a dead city: some panes whole and dusty, most broken to black holes, a few boarded up; soot on the wall above windows a fire came out of
       let wc = floor(hx / cw + .5) + sd * 31.; let bh = h2(vec2f(wc, fl + sd * 17.) + 3.7);
       var pane = mix(vec3f(.012), vec3f(.085, .095, .10) * (.7 + .5 * fy), step(.5, bh)); if (bh > .9) { pane = vec3f(.20, .14, .08) * (.7 + .4 * vn(vec2f(hx * 9., y0 * 1.5))); }
@@ -1018,10 +1047,24 @@ fn pal(h: f32) -> vec3f {
     alb *= mix(.45, 1., ss(0., .16, fb)) * mix(1., 1.12, ss(.75, 1., fb));           // shadow under each lap, light on its lower edge
     alb = mix(alb, alb * vec3f(.6, .62, .55), ss(.55, .8, vn(vec2f(uv.x * 1.3 + sd * 20., uv.y * .35))) * .5);   // rain stains
   }
-  else if (mat == 17) {      // window glass: dark inside, a reflection of the sky at a slant, lit at night in some
-    let fr = .06 + .94 * pow(1. - max(dot(n, V), 0.), 4.); let R = reflect(-V, n);
-    alb = vec3f(.03, .04, .05);
-    emi = mix(horizon(R), g.zen.rgb, ss(0., .7, max(R.y, 0.))) * fr * .7 + vec3f(1., .74, .40) * nOp * step(.45, sd) * 1.3;
+  else if (mat == 17) {      // window glass: the room behind it, and over that a reflection of the sky, more at a slant; lit at night in some
+    // Behind the glass is a room, not a dark sheet: followed from the eye through the pane (the face's own two directions, Tub and Tvb, and
+    // into the wall), the line of sight meets its back wall 3.5 m in, a side wall, the ceiling or the floor - each lit as dimly as a room is
+    // by day (a little of the sky's light, less the deeper) or, at night where its lamp is on, warm and brighter toward the ceiling; every
+    // window its own room (the seed: its walls' colour, where its lamp hangs). Some have a curtain drawn part way, 8 cm in, pale cloth that
+    // glows at night. Old glass is not quite flat: what it gives back of the sky wavers a little from pane to pane. (Near to; far off the
+    // room is lost in the pane's own dark.)
+    let wv = vec2f(vn(uv * 2.3 + sd * 17.), vn(uv * 2.3 + sd * 29. + 5.)) - .5; let nr = normalize(n + (Tub * wv.x + Tvb * wv.y) * .035 * (1. - ss(20., 50., dcb)));
+    let fr = .05 + .95 * pow(1. - max(dot(nr, V), 0.), 4.); let R = reflect(-V, nr);
+    let lit = nOp * step(.45, sd); let rd = vec3f(dot(-V, Tub), dot(-V, Tvb), max(dot(V, n), .05)); let hw = 1.6;
+    var rmc = room(uv, rd, hw, -1.25, 1.45, 3.5, sd, lit);
+    let cur = step(h2(vec2f(sd * 13., 1.)), .5); let tc = .08 / rd.z; let cp = uv + rd.xy * tc; let cw = mix(.35, .9, h2(vec2f(sd * 5., 2.)));
+    if (cur > .5 && abs(cp.x - select(-hw, hw, h2(vec2f(sd * 3., 7.)) > .5) * .5) < cw * hw * .5) {
+      let cc = mix(vec3f(.78, .74, .64), pal2(fract(sd * 3.1)) * .8 + .15, step(.7, h2(vec2f(sd * 11., 3.)))) * (.85 + .15 * sin(cp.x * 40.));
+      rmc = cc * (g.amb.rgb * .4 + g.sunCol.rgb * .06) + cc * vec3f(1., .78, .5) * lit * .9; }
+    rmc *= 1. - ss(30., 90., dcb) * .7;
+    alb = vec3f(.02, .025, .03);
+    emi = rmc * (1. - fr) + mix(horizon(R), g.zen.rgb, ss(0., .7, max(R.y, 0.))) * fr * .75 + g.sunCol.rgb * pow(max(dot(R, L), 0.), 600.) * 3. * (1. - night);
     gloss = .8;
   }
   else if (mat == 18) {      // painted cement render: soft blotches, red dust splashed up from the ground, streaks below the eaves

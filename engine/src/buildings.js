@@ -6,9 +6,14 @@ const mkB = () => { const B = []; B.box = (x, y, z, sx, sy, sz, mat, tilt = 0, s
 function addWindow(B, face, u, y, w, h, off, trim, shutter = -1) {
   const sg = face === 'f' || face === 'r' ? 1 : -1, side = face === 'l' || face === 'r';
   const put = (du, dy, dn, sw, sh, sd2, mat) => { if (side) B.box(sg * (off + dn), y + dy, u + du, sd2, sh, sw, mat); else B.box(u + du, y + dy, sg * (off + dn), sw, sh, sd2, mat); };
-  put(0, 0, 0.02, w + 0.16, h + 0.16, 0.09, trim); put(0, 0, 0.085, w, h, 0.02, 17);          // (each layer stands 3 cm proud of the one behind: closer, and they fight for the same pixels from far off)
-  put(0, 0, 0.115, 0.045, h, 0.02, trim); put(0, 0, 0.115, w, 0.045, 0.02, trim); put(0, -h / 2 - 0.1, 0.06, w + 0.3, 0.06, 0.16, trim);
-  if (shutter >= 0) for (const s2 of [-1, 1]) put(s2 * (w * 0.75 + 0.1), 0, 0.03, w / 2, h, 0.035, shutter);
+  // (Set back in a deep casing: its jambs and head stand 15 cm out from the wall, 10 cm wide, and the frame and glass sit at the back of it -
+  // so that the head shades the glass and the room behind it shows (scene.wgsl: glass). They stood flat on the wall, the glass proud of the frame.)
+  // (each layer stands 1.5 cm or more proud of the one behind it: closer, and they fight for the same pixels from far off)
+  for (const s2 of [-1, 1]) put(s2 * (w / 2 + 0.05), 0, 0.075, 0.1, h + 0.2, 0.15, trim);
+  put(0, h / 2 + 0.05, 0.075, w + 0.2, 0.1, 0.15, trim);
+  put(0, 0, 0.012, w, h, 0.025, trim); put(0, 0, 0.032, w - 0.08, h - 0.08, 0.016, 17);
+  put(0, 0, 0.05, 0.04, h - 0.08, 0.02, trim); put(0, 0, 0.05, w - 0.08, 0.04, 0.02, trim); put(0, -h / 2 - 0.04, 0.1, w + 0.3, 0.06, 0.2, trim);
+  if (shutter >= 0) for (const s2 of [-1, 1]) put(s2 * (w * 0.75 + 0.12), 0, 0.03, w / 2, h, 0.035, shutter);
 }
 function addDoor(B, face, u, y0, w, h, off, trim, leaf) {
   const sg = face === 'f' ? 1 : -1;

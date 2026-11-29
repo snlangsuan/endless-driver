@@ -29,9 +29,9 @@ const SIGNS = ['อาหารตามสั่ง', 'ก๋วยเตี๋
   'ตัวเมือง', 'ตลาดสด', 'วัด', 'โรงเรียน', 'ชายหาด', 'น้ำตก', 'อุทยาน', 'ขับช้าๆ', 'เขตชุมชน', 'ลดความเร็ว', 'ระวังทางโค้ง', 'จุดชมวิว', 'ที่พักริมทาง', 'สะพาน', 'ใช้เกียร์ต่ำ', 'เดินทางปลอดภัย'];
 // The tofu shop's lettered and patterned boards (chunks.js, the tofu unit): each a whole board's face, laid out in metres on a board of its
 // size [w, h] - the shader (scene.wgsl: a seed of 300 + the cell) stretches the cell over the whole face, so drawn in the board's own metres it
-// comes out true. t(text, x, y, size, max width): a line of it, centred on (x, y), y downward. Cells: 0-3 the awning's front bays (the yellow
+// comes out true. t(text, x, y, size, max width, typeface): a line of it, centred on (x, y), y downward. Cells: 0-3 the awning's front bays (the yellow
 // とうふ / 油あげ, then 手づくりの店 over みどり | 豆腐 | 店), 4 its end over the gap (とうふ, downward), 5 plain canvas, 6-8 the notices pasted on
-// the window, 9 the shop curtain (のれん): its crest, a ring round a diamond of four, and a band along its foot.
+// the window, 9 the shop curtain (のれん): its crest, a ring round a diamond of four, and a band along its foot; 10 a paper notice on a shop to let.
 const TOFU_CELLS = [
   [1.23, 0.8, (t) => { t('とうふ', 0, -0.16, 0.32, 1.05); t('油あげ', 0, 0.2, 0.32, 1.05); }],
   [0.957, 0.8, (t) => { t('手づくり', 0.1, -0.26, 0.18, 0.75); t('みどり', 0, 0.11, 0.44, 0.92); }],
@@ -44,7 +44,10 @@ const TOFU_CELLS = [
   [1.1, 0.28, (t) => { [...'国産大豆'].forEach((c, i) => t(c, -0.39 + i * 0.26, 0, 0.2, 0.22)); }],
   [0.43, 1.03, (t, x) => { x.lineWidth = 0.035; x.beginPath(); x.arc(0, -0.08, 0.14, 0, Math.PI * 2); x.stroke();
     for (const [dx, dy] of [[0, -0.055], [0.055, 0], [0, 0.055], [-0.055, 0]]) { x.beginPath(); x.moveTo(dx, -0.08 + dy - 0.045); x.lineTo(dx + 0.045, -0.08 + dy); x.lineTo(dx, -0.08 + dy + 0.045); x.lineTo(dx - 0.045, -0.08 + dy); x.closePath(); x.fill(); }
-    x.fillRect(-0.25, 0.36, 0.5, 0.05); }]];
+    x.fillRect(-0.25, 0.36, 0.5, 0.05); }],
+  // 10: the paper notice on a shop to let (chunks.js: sWord 27) - in Thai, red on white: ให้เช่า, ติดต่อ and a number
+  [0.42, 0.6, (t) => { t('ให้', 0, -0.17, 0.15, 0.36, TH); t('เช่า', 0, -0.01, 0.15, 0.36, TH); t('ติดต่อ', 0, 0.14, 0.055, 0.3, TH); t('08x-xxx-xxxx', 0, 0.21, 0.05, 0.34, TH); }]];
+const TH = '"Sukhumvit Set", Thonburi, "Noto Sans Thai", Sarabun, "Leelawadee UI", Tahoma, sans-serif';
 // The sign texture: the words in the top half (2048 x 1024), and in the bottom half four advertisement pictures, 1024 x 512 each (ADS, below).
 const vSign = (() => {
   const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 2048; const x = cv.getContext('2d'), FONT = '"Sukhumvit Set", Thonburi, "Noto Sans Thai", Sarabun, "Leelawadee UI", Tahoma, sans-serif';
@@ -61,7 +64,7 @@ const vSign = (() => {
   { const JF = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; x.globalCompositeOperation = 'lighter'; x.fillStyle = x.strokeStyle = '#00f';
     TOFU_CELLS.forEach(([w, h, draw], i) => { x.save(); x.beginPath(); x.rect((i % 4) * 256, floor(i / 4) * 64, 256, 64); x.clip();
       x.translate((i % 4) * 256 + 128, floor(i / 4) * 64 + 32); x.scale(256 / (w * 0.96), 64 / (h * 0.96));      // (metres on the board; the shader leaves 2% at each edge)
-      const t = (s, cx, cy, size, mw) => { x.save(); x.font = '700 100px ' + JF; const m = x.measureText(s).width * size / 100, k = mw && m > mw ? mw / m : 1; x.translate(cx, cy); x.scale(size / 100 * k, size / 100); x.fillText(s, 0, 0); x.restore(); };
+      const t = (s, cx, cy, size, mw, font = JF) => { x.save(); x.font = '700 100px ' + font; const m = x.measureText(s).width * size / 100, k = mw && m > mw ? mw / m : 1; x.translate(cx, cy); x.scale(size / 100 * k, size / 100); x.fillText(s, 0, 0); x.restore(); };
       draw(t, x); x.restore(); });
     x.globalCompositeOperation = 'source-over'; }
   const tx = device.createTexture({ size: [2048, 2048], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
